@@ -248,7 +248,25 @@ class Feature:
         self.app.every("geo_auto", 6 * 3600, self._auto_update, 120)
 
     def home_cc(self):
-        return (self.cfg()["home"] or self.home or "").upper() or None
+        return (self.cfg()["home"] or self.home or self._tz_country() or "").upper() or None
+
+    def _tz_country(self):
+        """fallback when the WAN address is private (router behind a modem/NAT): the country of the box's time zone"""
+        if getattr(self, "_tzcc", 0) != 0:
+            return self._tzcc
+        self._tzcc = None
+        try:
+            m = re.search(r"<timezone>([^<]+)</timezone>", open("/conf/config.xml", encoding="utf-8", errors="replace").read())
+            tz = m.group(1).strip() if m else None
+            if tz:
+                for line in open("/usr/share/zoneinfo/zone.tab", encoding="utf-8"):
+                    f = line.split("\t")
+                    if len(f) >= 3 and not line.startswith("#") and f[2].strip() == tz:
+                        self._tzcc = f[0].strip().upper()
+                        break
+        except OSError:
+            pass
+        return self._tzcc
 
     def collect(self):
         rd = self._reader()
