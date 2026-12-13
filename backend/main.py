@@ -290,6 +290,24 @@ class App:
         self.totals = {"today": today, "month": mon, "if_today": ift, "if_month": ifm}
 
     # ------------------------------------------------------------ views
+    def _pick_uplink(self, ports, own_hits):
+        """the switch port that leads to this firewall.
+
+        Order: a port set by hand (kv switch_uplink), a port whose description names the router,
+        then the port where the firewall's own MACs show up most often (some switches list the
+        router MAC on a wrong port for a management VLAN, so one stray entry must not win).
+        """
+        names = {p["name"] for p in ports}
+        fixed = self.db.kv_get("switch_uplink")
+        if fixed in names:
+            return fixed
+        for p in ports:
+            if p.get("up") and re.search(r"\b(router|uplink|opnsense|firewall|gateway)\b", p.get("descr") or "", re.I):
+                return p["name"]
+        if own_hits:
+            return max(own_hits, key=lambda k: own_hits[k])
+        return None
+
     def build_devices(self):
         devs = self.state.get("devices", {}) or {}
         tr = (self.state.get("traffic") or {}).get("devices", {})
@@ -300,13 +318,16 @@ class App:
         port_of, lldp_at, uplink = {}, {}, None
         if sw:
             own = self.devices.own_macs
+            own_hits = {}
             for p in sw["ports"]:
                 for m in p["macs"]:
                     port_of.setdefault(m["mac"], p)
-                if any(m["mac"] in own for m in p["macs"]):
-                    uplink = p["name"]
+                n = sum(1 for m in p["macs"] if m["mac"] in own)
+                if n:
+                    own_hits[p["name"]] = n
                 if p["lldp"]:
                     lldp_at[p["name"]] = p["lldp"][0]
+            uplink = self._pick_uplink(sw["ports"], own_hits)
         self.sw_uplink = uplink
         if self.switch:
             self.switch.uplink = uplink
