@@ -3,7 +3,7 @@
     <string name="app_name">netdash</string>
     <string name="setup_title">Server verbinden</string>
     <string name="setup_heading">Mit netdash verbinden</string>
-    <string name="setup_body">Adresse der OPNsense mit netdash, z. B. 192.168.1.1 (Port 8098 wird ergänzt) oder https://net.example.com.</string>
+    <string name="setup_body">Adresse des netdash-Servers, z. B. 192.168.1.10 (Port 8098 wird ergänzt) oder https://net.example.com.</string>
     <string name="setup_hint">Adresse</string>
     <string name="setup_connect">Verbinden</string>
     <string name="setup_cancel">Abbrechen</string>

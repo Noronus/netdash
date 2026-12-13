@@ -37,8 +37,9 @@ import remote  # noqa: E402
 from store import DB, Accumulator, State, hour_of, now  # noqa: E402
 
 BASE = os.environ.get("NETDASH_BASE", "/usr/local/netdash")
-WWW = os.path.join(BASE, "www")
+WWW = os.path.abspath(os.environ.get("NETDASH_WWW", os.path.join(BASE, "www")))
 CONF_FILE = os.environ.get("NETDASH_CONF", "/usr/local/etc/netdash.conf")
+HOME = os.environ.get("NETDASH_PLATFORM") == "home"
 SESSION_DAYS = 30
 VERSION = "1.2.1"
 
@@ -46,7 +47,7 @@ VERSION = "1.2.1"
 def load_conf():
     """{"listen": "lan" | "0.0.0.0" | "127.0.0.1" | <ip>, "port": 8098, "tls": true,
         "listen_also": [{"listen": "lan", "port": 8098, "tls": true}, ...]}  (extra addresses, e.g. LAN next to a proxy)"""
-    c = {"listen": "lan", "port": 8098, "tls": True}
+    c = {"listen": "127.0.0.1" if HOME else "lan", "port": 8098, "tls": True}
     try:
         with open(CONF_FILE) as f:
             c.update(json.load(f))
@@ -84,6 +85,9 @@ def tls_context():
     """use the certificate of the OPNsense web GUI if there is one, otherwise a self-signed one"""
     import base64
     import ssl
+    if HOME:
+        from home_tls import context
+        return context()
     pem = os.path.join(BASE, "data", "tls.pem")
     try:
         root = _config_root()
@@ -577,6 +581,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def client_ip(self):
+        if HOME:
+            return self.client_address[0]
         # only the reverse proxy on this box may say who the client is, a direct client could fake the header
         if self.client_address[0] not in ("127.0.0.1", "::1"):
             return self.client_address[0]
@@ -604,16 +610,36 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def end_headers(self):
+        if HOME:
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; "
+                             "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                             "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        super().end_headers()
+
     def read_json(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 65536:
+        if not 0 <= n <= 65536:
             raise ValueError("body too large")
         return json.loads(self.rfile.read(n) or b"{}")
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         if path.startswith("/api/"):
-            return self.api_get(path)
+            try:
+                return self.api_get(path)
+            except (ConnectionError, TimeoutError) as e:
+                if not isinstance(e, (BrokenPipeError, ConnectionResetError)):
+                    return self.send_json({"error": str(e)}, 502)
+            except (ValueError, KeyError) as e:
+                return self.send_json({"error": str(e)}, 400)
+            except (OSError, RuntimeError) as e:
+                return self.send_json({"error": str(e)}, 502)
+            return
         return self.static(path)
 
     def do_POST(self):
@@ -628,6 +654,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/api/logout":
             self.sessions.drop(self.cookie("nd_s"))
             return self.send_json({"ok": True}, headers={"Set-Cookie": "nd_s=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"})
+        if HOME:
+            from home_routes import post
+            if post(self, path, user):
+                return
         if path.startswith("/api/proxy"):
             return self.proxy_post(path, user)
         if path.startswith("/api/firewall/"):
@@ -724,12 +754,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             name = m.group(1)
             body = self.read_json()
             cfg = integrations.merged(name, body)
-            ok, msg = integrations.test(name, cfg, self.app.devices) if cfg.get("enabled", True) else (True, "deaktiviert")
+            test = self.app.test_integration if HOME else lambda n, c: integrations.test(n, c, self.app.devices)
+            ok, msg = test(name, cfg) if cfg.get("enabled", True) else (True, "deaktiviert")
             if m.group(2):
                 return self.send_json({"ok": ok, "message": msg})
             if not ok and not body.get("force"):
                 return self.send_json({"ok": False, "message": msg, "saved": False}, 400)
             d = integrations.load()
+            if HOME and name in ("openwrt", "switch") and self.app.journal.pending:
+                return self.send_json({"error": "Eine Änderung wartet auf Bestätigung"}, 409)
             d[name] = cfg
             integrations.save(d)
             self.app.apply_integration(name)
@@ -949,7 +982,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Exception:
             return self.send_json({"error": "bad request"}, 400)
         user, pw = str(body.get("user", "")), str(body.get("pass", ""))
-        if opnsense_auth(user, pw):
+        auth = self.app.authenticate if HOME else opnsense_auth
+        if auth(user, pw):
             tok = self.sessions.create(user, ip)
             log("login ok", user, ip)
             return self.send_json({"ok": True, "user": user}, headers={
@@ -957,12 +991,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.sessions.failed(ip)
         log("login failed", user, ip)
         time.sleep(1)
-        return self.send_json({"error": "Benutzername oder Passwort falsch (nur OPNsense-Admins)."}, 401)
+        return self.send_json({"error": "Benutzername oder Passwort falsch."}, 401)
 
     def api_get(self, path):
         user = self.user()
         if not user:
             return self.send_json({"error": "auth"}, 401)
+        if HOME and path == "/api/firewall/advanced":
+            return self.send_json(self.app.collect_firewall())
         if path == "/api/me":
             return self.send_json({"user": user, "version": VERSION})
         if path == "/api/whoami":
@@ -1006,6 +1042,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             ents = self.app.proxy.list()
             return self.send_json(self.app.proxy.health([e["domain"] for e in ents]))
         if path == "/api/gatus/endpoints":
+            if HOME:
+                return self.send_json({"available": False, "endpoints": []})
             g = self.app.gatuscfg
             if not g.available():
                 return self.send_json({"available": False, "endpoints": []})
@@ -1038,6 +1076,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 return self.send_json({"error": str(e)[:200]}, 502)
         if path == "/api/diag/speedtest":
+            if HOME:
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                return self.send_json(self.app.diag.speedtest_info((q.get("source") or ["router"])[0]))
             return self.send_json(self.app.diag.speedtest_info())
         m = re.fullmatch(r"/api/diag/pcap/([0-9a-f]{32})", path)
         if m:
@@ -1079,7 +1120,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             try:
                 code, extra = self.app.diag.stream(q, write, emit)
-            except ValueError as e:
+            except (ValueError, RuntimeError, TimeoutError, FileNotFoundError) as e:
                 write("Fehler: %s" % e)
                 code, extra = 1, {}
             self.wfile.write(("event: done\ndata: %s\n\n" % json.dumps({"code": code, **extra})).encode())
@@ -1110,9 +1151,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
     def static(self, path):
-        rel = os.path.normpath(urllib.parse.unquote(path)).lstrip("/")
-        full = os.path.join(WWW, rel)
-        if not full.startswith(WWW) or not os.path.isfile(full):
+        rel = urllib.parse.unquote(path).lstrip("/")
+        full = os.path.realpath(os.path.join(WWW, rel))
+        try:
+            inside = os.path.commonpath((WWW, full)) == WWW
+        except ValueError:
+            inside = False
+        if not inside or not os.path.isfile(full):
             full = os.path.join(WWW, "index.html")
         if not os.path.isfile(full):
             body = b"netdash: frontend not installed"
@@ -1131,9 +1176,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         else:
             self.send_header("Cache-Control", "no-cache")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "same-origin")
+        if not HOME:
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "same-origin")
         self.end_headers()
         self.wfile.write(body)
 
@@ -1153,7 +1199,11 @@ def main():
     mimetypes.add_type("application/javascript", ".js")
     mimetypes.add_type("image/svg+xml", ".svg")
     mimetypes.add_type("font/woff2", ".woff2")
-    app = App()
+    if HOME:
+        from home import home_app_type
+        app = home_app_type(App, log)()
+    else:
+        app = App()
     app.start()
     Handler.app = app
     Handler.sessions = Sessions(app.db)
@@ -1161,6 +1211,8 @@ def main():
     servers = []
     for lc in [conf] + [{"port": conf["port"], "tls": True, **x} for x in conf.get("listen_also") or [] if isinstance(x, dict)]:
         addr = (listen_addr(lc), int(lc["port"]))
+        if HOME and not lc.get("tls"):
+            raise ValueError("netdash auf Unraid benötigt HTTPS")
         srv = Server(addr, Handler)
         if lc.get("tls"):
             # handshake happens in the handler thread, so a slow client cannot block accept()

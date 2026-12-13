@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { Pencil, Plus, Share2, Trash2, X, Zap } from 'lucide-react'
 import { api, Full } from '../api'
 import { Badge, Card, SrcError } from '../components/ui'
-import { ago, bytes, num } from '../format'
+import { ago, bytes, num, ms } from '../format'
 
 type Fwd = { proto: 'tcp' | 'udp'; port: number; to_ip: string; to_port: number; comment: string; enabled: boolean; packets?: number | null; bytes?: number | null }
 
@@ -13,8 +13,9 @@ export default function Forwards({ full }: { full: Full }) {
   const [err, setErr] = useState('')
   const [toast, setToast] = useState('')
   const [tests, setTests] = useState<Record<number, any>>({})
-  const byIp = useMemo(() => new Map(full.devices.flatMap((d) => d.ipv4.map((ip) => [ip, d.name] as [string, string]))), [full.devices])
+  const byIp = useMemo(() => new Map(full.devices.flatMap((d) => [...d.ipv4, ...d.ipv6].map((ip) => [ip, d.name] as [string, string]))), [full.devices])
   const fwds: Fwd[] = v?.forwards || []
+  const canWrite = !full.setup?.read_only && v?.helper !== false
 
   async function push(list: Fwd[], msg: string) {
     setBusy(true); setErr('')
@@ -33,7 +34,7 @@ export default function Forwards({ full }: { full: Full }) {
   return (
     <>
       <Card title={`${v?.name || 'VPS'} · öffentlich ${v?.wan_ip || ''}`} icon={<Share2 size={16} />} flush
-        act={<button className="btn sm primary" disabled={!v} onClick={() => setEdit({ f: null, idx: -1 })}><Plus size={14} />Neue Weiterleitung</button>}>
+        act={canWrite && <button className="btn sm primary" disabled={!v} onClick={() => setEdit({ f: null, idx: -1 })}><Plus size={14} />Neue Weiterleitung</button>}>
         <div style={{ padding: '0 16px' }}><SrcError src={full.sources.vps} label="VPS" /></div>
         {err && <div className="err" style={{ padding: '4px 16px' }}>{err}</div>}
         <div className="tbl-wrap">
@@ -43,18 +44,18 @@ export default function Forwards({ full }: { full: Full }) {
               {fwds.map((f, i) => {
                 const t = tests[i]
                 return (
-                  <tr key={f.proto + f.port + i} className={f.enabled ? '' : 'off'} onClick={() => setEdit({ f, idx: i })}>
+                  <tr key={f.proto + f.port + i} className={f.enabled ? '' : 'off'} onClick={() => canWrite && setEdit({ f, idx: i })}>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <button className={'switch' + (f.enabled ? ' on' : '')} disabled={busy} title={f.enabled ? 'abschalten' : 'einschalten'}
+                      <button className={'switch' + (f.enabled ? ' on' : '')} disabled={busy || !canWrite} title={f.enabled ? 'abschalten' : 'einschalten'}
                         onClick={() => push(fwds.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)), `${f.proto}/${f.port} ${f.enabled ? 'abgeschaltet' : 'eingeschaltet'}.`)}><i /></button>
                     </td>
                     <td><span className="mono">{f.proto.toUpperCase()} {f.port}</span></td>
-                    <td><div className="col" style={{ gap: 0 }}><span className="mono">{f.to_ip}:{f.to_port}</span><span className="dim" style={{ fontSize: 12 }}>{byIp.get(f.to_ip) || ''}</span></div></td>
+                    <td><div className="col" style={{ gap: 0 }}><span className="mono">{f.to_ip.includes(':') ? '[' + f.to_ip + ']' : f.to_ip}:{f.to_port}</span><span className="dim" style={{ fontSize: 12 }}>{byIp.get(f.to_ip) || ''}</span></div></td>
                     <td className="ell" style={{ maxWidth: 300 }}>{f.comment || <span className="dim">–</span>}</td>
                     <td className="r num dim">{f.packets != null ? num(f.packets) : '–'}</td>
                     <td className="r num dim">{f.bytes != null ? bytes(f.bytes) : '–'}</td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      {t?.busy ? <span className="dim">prüfe …</span> : t ? <Badge t={t.ok ? 'ok' : 'bad'}>{t.ok ? `ok · ${t.ms} ms` : 'nicht erreichbar'}</Badge>
+                      {t?.busy ? <span className="dim">prüfe …</span> : t ? <Badge t={t.ok ? 'ok' : 'bad'}>{t.ok ? `ok · ${ms(t.ms)}` : 'nicht erreichbar'}</Badge>
                         : <button className="btn sm ghost" onClick={() => test(i, f)}><Zap size={12} />Testen</button>}
                     </td>
                     <td className="r"><Pencil size={14} className="dim" /></td>
@@ -63,15 +64,18 @@ export default function Forwards({ full }: { full: Full }) {
               })}
             </tbody>
           </table>
-          {v && !fwds.length && <div className="empty">Noch keine Weiterleitungen</div>}
+          {v && !fwds.length && <div className="empty">{v.helper === false ? 'Für verwaltete Portfreigaben fehlt der VPS-Helfer.' : 'Keine verwalteten Weiterleitungen'}</div>}
         </div>
       </Card>
-      <div className="dim" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
+      {!!(v?.other_nat || v?.other_dnat || []).length && <Card title="Aktive DNAT-Regeln"><pre className="console" style={{ minHeight: 0 }}>
+        {(v.other_nat || v.other_dnat).map((r: string | { rule: string }) => typeof r === 'string' ? r : r.rule).filter(Boolean).join('\n')}
+      </pre></Card>}
+      {v?.helper !== false && <div className="dim" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
         Der VPS leitet Verbindungen an seine öffentliche Adresse über den VPN-Tunnel ins Heimnetz weiter (iptables-Kette NETDASH-PF,
         Liste auf dem VPS in {v?.forwards_file || '/etc/netdash-vps/forwards.json'}). {v?.fw?.config?.enabled && v.fw.config.auto?.forwards
           ? 'Die Firewall-VPS gibt aktive Weiterleitungen automatisch frei.' : 'Neue Ports gegebenenfalls in der Firewall-VPS bzw. beim VPS-Anbieter freigeben.'} Ports, die der VPS selbst nutzt, sind gesperrt.
         {v?.history?.[0] && <> · Zuletzt: {v.history[0].what} {ago(v.history[0].t)}</>}
-      </div>
+      </div>}
       {edit && <FwdEditor f={edit.f} full={full} busy={busy} err={err} onClose={() => { setEdit(null); setErr('') }}
         onSave={(nf) => {
           const list = edit.idx >= 0 ? fwds.map((x, j) => (j === edit.idx ? nf : x)) : [...fwds, nf]
@@ -89,9 +93,10 @@ function FwdEditor({ f, full, busy, err, onClose, onSave, onDelete }: {
   const [x, setX] = useState<Fwd>(f ? { ...f } : { proto: 'tcp', port: 0 as any, to_ip: '', to_port: 0 as any, comment: '', enabled: true })
   const [same, setSame] = useState(!f || f.port === f.to_port)
   const [del, setDel] = useState(false)
-  const devs = full.devices.filter((d) => d.ip && /^10\.|^192\.168\./.test(d.ip)).sort((a, b) => a.name.localeCompare(b.name))
+  const devs = full.devices.flatMap((d) => [...d.ipv4, ...d.ipv6].filter((ip) => !ip.startsWith('fe80:'))
+    .map((ip) => ({ ip, label: d.name }))).sort((a, b) => a.label.localeCompare(b.label))
   const up = (p: Partial<Fwd>) => setX((o) => ({ ...o, ...p }))
-  const valid = x.port > 0 && x.port < 65536 && /^\d+\.\d+\.\d+\.\d+$/.test(x.to_ip) && (same || (x.to_port > 0 && x.to_port < 65536))
+  const valid = x.port > 0 && x.port < 65536 && (/^\d+\.\d+\.\d+\.\d+$/.test(x.to_ip) || /^[0-9a-f]*:[0-9a-f:.]+$/i.test(x.to_ip)) && (same || (x.to_port > 0 && x.to_port < 65536))
   return (
     <>
       <div className="scrim" onClick={onClose} />
@@ -108,7 +113,7 @@ function FwdEditor({ f, full, busy, err, onClose, onSave, onDelete }: {
             </div>
             <label>Ziel-Gerät<select className="input" value={devs.some((d) => d.ip === x.to_ip) ? x.to_ip : ''} onChange={(e) => e.target.value && up({ to_ip: e.target.value })}>
               <option value="">– aus der Geräteliste –</option>
-              {devs.map((d) => <option key={d.mac} value={d.ip!}>{d.name} · {d.ip}</option>)}
+              {devs.map((d) => <option key={d.ip} value={d.ip}>{d.label} · {d.ip}</option>)}
             </select></label>
             <div className="row" style={{ gap: 10 }}>
               <label className="grow">Ziel-IP<input className="input mono" value={x.to_ip} onChange={(e) => up({ to_ip: e.target.value.trim() })} placeholder="192.168.1.20" /></label>

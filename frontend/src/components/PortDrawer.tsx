@@ -3,6 +3,7 @@ import { AlertTriangle, X } from 'lucide-react'
 import { api, Device, Full, refreshState, SwPort } from '../api'
 import { go } from '../App'
 import { speedLabel } from './Attach'
+import ChangeConfirm from './ChangeConfirm'
 import { Badge, DevIcon } from './ui'
 
 const COPPER = [['auto', 'Automatisch'], ['auto_100', 'Auto bis 100M'], ['auto_1000', 'Auto bis 1G'], ['auto_2500', 'Auto bis 2,5G'], ['10', 'fest 10M'], ['100', 'fest 100M']]
@@ -27,9 +28,10 @@ function VlanEditor({ port, full, isUplink, isMine }: { port: SwPort; full: Full
   if (!info) return <div className="form"><div className="lbl-sm">VLANs</div><span className="dim">lade …</span></div>
   const dirty = u !== info.untagged || [...t].sort().join(',') !== [...info.tagged].sort().join(',')
   async function save(force = false) {
+    if (full.setup?.home && !confirm('VLANs für ' + port.name + ' ändern? Ohne Bestätigung wird der alte Stand nach 60 Sekunden wiederhergestellt.')) return
     if ((isUplink || isMine) && !confirm(isUplink ? 'Das ist der Uplink zur OPNsense. Falsche VLANs trennen Netze oder den ganzen Switch. Wirklich ändern?' : 'Dein Gerät hängt an diesem Port. Wenn das Untagged-VLAN nicht passt, verlierst du die Verbindung. Wirklich ändern?')) return
     setBusy(true); setMsg('')
-    try { const r = await api<any>('/api/switch/vlans', { method: 'POST', body: JSON.stringify({ port: port.name, untagged: u, tagged: t, force: force || isUplink }) }); setInfo(r.vlans); setMsg('Gespeichert, bleibt auch nach einem Neustart des Switches.'); refreshState() }
+    try { const r = await api<any>('/api/switch/vlans', { method: 'POST', body: JSON.stringify({ port: port.name, untagged: u, tagged: t, force: force || isUplink, confirmed: true }) }); setInfo(r.vlans); setMsg(full.setup?.home ? 'VLANs aktiv. Bitte oben bestätigen.' : 'Gespeichert.'); refreshState() }
     catch (e: any) { setMsg('Fehler: ' + e.message) } finally { setBusy(false) }
   }
   return (
@@ -54,7 +56,7 @@ function VlanEditor({ port, full, isUplink, isMine }: { port: SwPort; full: Full
       )}
       {msg && <div style={{ fontSize: 12.5, color: msg.startsWith('Fehler') ? 'var(--bad)' : 'var(--ok)' }}>{msg}</div>}
       <div className="row" style={{ gap: 8 }}>
-        <button className="btn primary" disabled={busy || !dirty || u == null} onClick={() => save()}>{busy ? 'Übertrage …' : 'VLANs übernehmen'}</button>
+        <button className="btn primary" disabled={busy || !dirty || u == null || full.setup?.read_only} onClick={() => save()}>{busy ? 'Übertrage …' : 'VLANs übernehmen'}</button>
         {dirty && <button className="btn ghost" onClick={() => { setU(info.untagged); setT(info.tagged) }}>zurücksetzen</button>}
       </div>
     </div>
@@ -91,12 +93,13 @@ export default function PortDrawer({ port, full, onClose }: { port: SwPort; full
   const dirty = descr !== port.descr || enabled !== port.admin || speed !== ((port as any).admin_speed || 'auto')
 
   async function save(force = false) {
+    if (full.setup?.home && !confirm('Port ' + port.name + ' ändern? Ohne Bestätigung wird der alte Stand nach 60 Sekunden wiederhergestellt.')) return
     setBusy(true); setErr(''); setOk('')
     try {
-      await api('/api/switch/port', { method: 'POST', body: JSON.stringify({ port: port.name, descr, enabled, speed, force }) })
+      await api('/api/switch/port', { method: 'POST', body: JSON.stringify({ port: port.name, descr, enabled, speed, force, confirmed: true }) })
       base.current = { descr, enabled, speed }
       await refreshState()
-      setOk('Gespeichert, bleibt auch nach einem Neustart des Switches.')
+      setOk(full.setup?.home ? 'Port geändert. Bitte oben bestätigen.' : 'Gespeichert.')
     } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
   }
 
@@ -107,11 +110,12 @@ export default function PortDrawer({ port, full, onClose }: { port: SwPort; full
         <div className="drawer-h">
           <div className="col grow">
             <b style={{ fontSize: 17 }}>Port {port.name}{port.descr ? ' · ' + port.descr : ''}</b>
-            <div className="row gap6"><Badge t={port.up ? 'ok' : undefined}>{port.up ? 'Link ' + speedLabel(port.speed) : 'kein Link'}</Badge>{isUplink && <Badge t="acc">Uplink zur OPNsense</Badge>}{isMine && <Badge t="warn">dein Gerät hängt hier</Badge>}<Badge>{port.form === 'sfp' ? 'SFP+' : 'RJ45'}</Badge><span className="dim" style={{ fontSize: 12 }}>{port.type}</span></div>
+            <div className="row wrap gap6"><Badge t={port.up ? 'ok' : undefined}>{port.up ? 'Link ' + speedLabel(port.speed) : 'kein Link'}</Badge>{isUplink && <Badge t="acc">Uplink zum Router</Badge>}{isMine && <Badge t="warn">dein Gerät hängt hier</Badge>}<Badge>{port.form === 'sfp' ? 'SFP+' : 'RJ45'}</Badge><span className="dim" style={{ fontSize: 12 }}>{port.type}</span></div>
           </div>
           <button className="icon-btn" onClick={onClose}><X size={18} /></button>
         </div>
         <div className="drawer-b">
+          {full.setup?.home && !full.setup.read_only && <ChangeConfirm />}
           <div className="form">
             <label>Beschreibung<input className="input" maxLength={32} value={descr} onChange={(e) => setDescr(e.target.value)} placeholder="z. B. Büro-PC" /></label>
             <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />Port eingeschaltet</label>
@@ -125,7 +129,7 @@ export default function PortDrawer({ port, full, onClose }: { port: SwPort; full
             {err && <div className="err">{err}</div>}
             {ok && <div style={{ color: 'var(--ok)', fontSize: 13 }}>{ok}</div>}
             <div className="row" style={{ gap: 8 }}>
-              <button className="btn primary" disabled={busy || !dirty} onClick={() => save(!enabled && isUplink)}>{busy ? 'Übertrage …' : 'Übernehmen'}</button>
+              <button className="btn primary" disabled={busy || !dirty || full.setup?.read_only} onClick={() => save(!enabled && isUplink)}>{busy ? 'Übertrage …' : 'Übernehmen'}</button>
             </div>
           </div>
           <VlanEditor port={port} full={full} isUplink={isUplink} isMine={isMine} />

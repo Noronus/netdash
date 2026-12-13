@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Link2, Save } from 'lucide-react'
 import AssignDialog from '../components/Assign'
 import PortDrawer from '../components/PortDrawer'
@@ -8,7 +8,7 @@ import { api, Device, Full, SwPort } from '../api'
 import { openDevice, wanRates } from '../App'
 import { speedColor, speedLabel } from '../components/Attach'
 import { Badge, DevIcon, Signal, SrcError } from '../components/ui'
-import { ago, rate } from '../format'
+import { ago, ms, rate } from '../format'
 
 function DevChip({ d, sub, hint, onAssign }: { d: Device; sub?: React.ReactNode; hint?: string; onAssign?: (d: Device) => void }) {
   const tip = [d.name, d.ip || d.mac, hint, d.vendor, d.online ? 'online' : 'offline'].filter(Boolean).join(' · ')
@@ -22,6 +22,29 @@ function DevChip({ d, sub, hint, onAssign }: { d: Device; sub?: React.ReactNode;
       {d.attach?.manual && <span className="dim" style={{ fontSize: 10 }} title="manuell zugewiesen">manuell</span>}
       {d.down + d.up > 2000 && <span className="dot ok" title={rate(d.down + d.up)} />}
       {onAssign && <button className="icon-btn" style={{ width: 24, height: 24 }} title="Anschluss zuweisen" onClick={(e) => { e.stopPropagation(); onAssign(d) }}><Link2 size={13} /></button>}
+    </div>
+  )
+}
+
+/** Unraid containers with their own LAN address (ipvlan on br0), each with the containers that share its network */
+function UnraidLan({ full, host }: { full: Full; host: Device }) {
+  const all = full.unraid?.containers || []
+  const prefix = (host.ip || '').split('.').slice(0, 3).join('.') + '.'
+  const lan = all.filter((c) => (c.ips || []).some((ip) => ip.startsWith(prefix) && ip !== host.ip))
+    .map((c) => ({ c, ip: (c.ips || []).find((ip) => ip.startsWith(prefix))!, members: all.filter((m) => m.network_owner === c.name).map((m) => m.name) }))
+    .sort((a, b) => Number(a.ip.split('.')[3]) - Number(b.ip.split('.')[3]))
+  if (!lan.length) return null
+  return (
+    <div className="tsub">
+      <div className="dim row gap6" style={{ fontSize: 11.5, margin: '2px 0 4px' }}><Server size={12} />Container auf {host.name} · {lan.length} eigene LAN-IPs</div>
+      <div className="row wrap" style={{ gap: 4 }}>
+        {lan.map(({ c, ip, members }) => (
+          <span key={c.name} className={'tmini' + (c.state.toLowerCase() === 'running' ? '' : ' off')}
+            title={[c.name, ip, members.length ? 'mit ' + members.join(', ') : '', c.status].filter(Boolean).join(' · ')}>
+            <span className="mono" style={{ paddingLeft: 5 }}>.{ip.split('.')[3]}</span>{c.name.replace(/^wg-/, '')}{members.length ? <span className="dim">+{members.length}</span> : null}
+          </span>
+        ))}
+      </div>
     </div>
   )
 }
@@ -76,13 +99,20 @@ export default function Topology({ full }: { full: Full }) {
   const [portEdit, setPortEdit] = useState<string | null>(null)
   const [assign, setAssign] = useState<Device | null>(null)
   const [saving, setSaving] = useState('')
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 720px)').matches)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 720px)')
+    const update = () => setCompact(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   const sw = full.switch
   const devs = full.devices
   const byMac = useMemo(() => new Map(devs.map((d) => [d.mac, d])), [devs])
   const wan = wanRates(full)
-  const gw = (full.gateways || []).find((g) => g.delay && g.delay !== '~')
+  const gw = (full.gateways || []).find((g) => full.setup?.home ? g.name === 'WAN' : g.delay && g.delay !== '~')
   const wanIf = full.interfaces.find((i) => i.kind === 'wan')
-  const trunk = full.interfaces.find((i) => i.kind === 'port')
+  const trunk = full.interfaces.find((i) => i.kind === 'port' && i.children?.length)
   const uplink = sw?.uplink || undefined
   const apMacs = new Set((full.unifi_devices || []).filter((d) => d.type === 'uap').map((d) => d.mac))
   // ports with a link, plus ports where a device that is off now was last seen (kept until another device is plugged in)
@@ -111,12 +141,21 @@ export default function Topology({ full }: { full: Full }) {
   const unknown = devs.filter((d) => d.online && !d.attach && d.mac !== sw?.mac && !guessed.has(d.mac))
 
   const map = (
-    <div className="topo">
+    <div className={'topo' + (compact ? ' topo-compact' : '')}>
       <div className="tnode">
         <span className="tic"><Globe size={20} /></span>
-        <div className="col" style={{ gap: 0 }}><b>Internet</b><span className="dim" style={{ fontSize: 12 }}>{gw ? `${gw.name} · Ping ${gw.delay}` : ''}</span></div>
+        <div className="col" style={{ gap: 0 }}><b>Internet</b>
+          <span className="mono" style={{ fontSize: 12 }}>{[full.public_ip?.ipv4, full.public_ip?.ipv6_prefix].filter(Boolean).join(' · ') || (gw?.address ?? '')}</span>
+          <span className="dim" style={{ fontSize: 11.5 }}>{gw ? [gw.name, gw.status_translated, gw.delay ? ms(gw.delay) : '', full.public_ip?.ipv4 ? 'Gateway ' + gw.address : ''].filter(Boolean).join(' · ') : ''}</span></div>
         <span className="num" style={{ fontSize: 12.5, marginLeft: 'auto' }}><span style={{ color: 'var(--down)' }}>↓ {rate(wan.rx)}</span> · <span style={{ color: 'var(--up)' }}>↑ {rate(wan.tx)}</span></span>
       </div>
+      {full.modem && <>
+        <div className="tconn" />
+        <div className="tnode"><span className="tic"><Router size={20} /></span>
+          <div className="col grow" style={{ gap: 0 }}><b>Kabelmodem</b><span className="dim">Bridge · {full.modem.ip}</span></div>
+          <Badge t={full.modem.reachable ? 'ok' : 'bad'}>{full.modem.reachable ? 'Management erreichbar' : 'Management ohne Antwort'}</Badge>
+        </div>
+      </>}
       {upstream.map((d, i) => (
         <React.Fragment key={d.mac}>
           <div className="tconn" />
@@ -148,13 +187,23 @@ export default function Topology({ full }: { full: Full }) {
       <div className="tconn"><span>{wanIf ? `${wanIf.device} · ${wanIf.descr}` : 'WAN'}</span></div>
       <div className="tnode">
         <span className="tic"><Router size={20} /></span>
-        <div className="col" style={{ gap: 0 }}><b>OPNsense</b><span className="dim" style={{ fontSize: 12 }}>{full.system?.model} · CPU {full.system?.cpu ?? '–'} %</span></div>
+        <div className="col" style={{ gap: 0 }}><b>{full.setup?.home ? 'Router' : 'OPNsense'}</b><span className="dim" style={{ fontSize: 12 }}>{full.system?.model} · CPU {full.system?.cpu ?? '–'} %</span></div>
         <div className="row wrap" style={{ gap: 4, marginLeft: 'auto' }}>
           {full.interfaces.filter((i) => i.kind === 'wan' || i.kind === 'port' || (i.kind === 'net' && !i.parent)).map((i) => (
-            <span key={i.device} className="badge" title={i.media || ''}>{i.device}{i.kind === 'port' ? ' Trunk' : i.kind === 'wan' ? ' WAN' : ''}</span>
+            <span key={i.device} className="badge" title={i.media || ''}>{i.device}{i.children?.length ? ' Trunk' : i.kind === 'wan' ? ' ' + i.descr : ''}</span>
           ))}
         </div>
       </div>
+      {full.setup?.home && !!full.wifi?.length && <div className="tcols" style={{ margin: '12px 0', borderTop: 0 }}>
+        {full.wifi.map((radio) => {
+          const clients = devs.filter((d) => d.wifi?.essid === radio.ssid && d.wifi?.channel === radio.channel)
+          return <div className="tcol" key={radio.name}>
+            <div className="row gap6"><Wifi size={15} /><b>{radio.ssid}</b><Badge>{radio.band}</Badge></div>
+            <div className="dim" style={{ margin: '3px 0 8px' }}>Kanal {radio.channel} · {clients.length} Geräte</div>
+            <More items={clients.map((d) => <DevChip key={d.mac} d={d} sub={<span className="row gap6"><Signal dbm={d.wifi?.signal} />{d.ip}</span>} />)} />
+          </div>
+        })}
+      </div>}
       {sw ? (
         <>
           <div className="tconn"><span>{trunk?.device || 'LAN'} ↔ {uplink || '?'} · {speedLabel(sw.ports.find((p) => p.name === uplink)?.speed)}</span></div>
@@ -163,7 +212,7 @@ export default function Topology({ full }: { full: Full }) {
             <div className="col" style={{ gap: 0 }}><b>{sw.name}</b><span className="dim" style={{ fontSize: 12 }}>{sw.model} · {sw.ip} · FW {sw.fw}</span>
               {sw.unsaved && <div className="row gap6" style={{ marginTop: 6 }}>
                 <Badge t="warn">nicht gespeicherte Änderungen</Badge>
-                <button className="btn sm" disabled={!!saving} onClick={async () => { setSaving('…'); try { await api('/api/switch/save', { method: 'POST', body: '{}' }); setSaving('') } catch (e: any) { setSaving(e.message) } }}><Save size={13} />Auf Switch speichern</button>
+                {!full.setup?.home && <button className="btn sm" disabled={!!saving} onClick={async () => { setSaving('…'); try { await api('/api/switch/save', { method: 'POST', body: '{}' }); setSaving('') } catch (e: any) { setSaving(e.message) } }}><Save size={13} />Auf Switch speichern</button>}
                 {saving && saving !== '…' && <span className="err" style={{ fontSize: 12 }}>{saving}</span>}
               </div>}
             </div>
@@ -208,6 +257,7 @@ export default function Topology({ full }: { full: Full }) {
                     hint={d.attach?.manual ? 'fest zugewiesen (Geräte-Einstellungen)' : d.attach?.stale ? `zuletzt an diesem Port gesehen ${ago(d.attach.stale)}, bleibt hier bis ein anderes Gerät eingesteckt wird` : undefined}
                     sub={d.attach?.manual && !d.online ? <span>{d.ip} · aus · fest zugewiesen</span>
                       : d.attach?.stale ? <span>{d.ip} · {d.online ? 'zuletzt gesehen' : 'aus'} {ago(d.attach.stale)}</span> : undefined} />)} />
+                  {[hostDev, ...here].filter((d): d is Device => !!d && !!full.unraid?.ip && d.ip === full.unraid.ip).map((d) => <UnraidLan key={'un-' + d.mac} full={full} host={d} />)}
                   {!hostDev && !host && !here.length && (() => {
                     const guess = guesses.get(p.name)
                     return guess ? <><DevChip d={guess} hint={`laut Port-Name „${p.descr}“ (gerade keine MAC am Port)`} sub={<span>{guess.ip} · laut Port-Name</span>} /></> : <div className="dim" style={{ fontSize: 12 }}>Gerät unbekannt (MAC nicht zugeordnet)</div>
@@ -223,7 +273,7 @@ export default function Topology({ full }: { full: Full }) {
         <div className="tcols" style={{ marginTop: 26, borderTop: 0 }}>
           {direct.length > 0 && (
             <div className="tcol">
-              <div className="row gap6" style={{ marginBottom: 8 }}><b>Direkt an der OPNsense</b></div>
+              <div className="row gap6" style={{ marginBottom: 8 }}><b>Direkt am Router</b></div>
               <More items={direct.map((d) => <DevChip key={d.mac} d={d} hint={d.attach?.iface || undefined} sub={`${d.ip} · ${d.attach?.iface || ''}`} />)} />
             </div>
           )}
@@ -241,7 +291,7 @@ export default function Topology({ full }: { full: Full }) {
 
   return (
     <>
-      <PanZoom minWidth={MIN_WIDTH}>{map}</PanZoom>
+      {compact ? map : <PanZoom minWidth={MIN_WIDTH}>{map}</PanZoom>}
       {portEdit && sw && sw.ports.find((p) => p.name === portEdit) && <PortDrawer port={sw.ports.find((p) => p.name === portEdit)!} full={full} onClose={() => { setPortEdit(null); setSel(null) }} />}
       {assign && <AssignDialog d={assign} full={full} onClose={() => setAssign(null)} />}
     </>

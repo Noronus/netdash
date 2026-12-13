@@ -5,34 +5,65 @@ import { go, openDevice } from '../App'
 import { Bars } from '../components/charts'
 import DomainList from '../components/DomainList'
 import AdguardSettings from '../components/AdguardSettings'
-import { Badge, Card, DevIcon, SrcError } from '../components/ui'
-import { clock, num, pct } from '../format'
+import DnsFlow, { DnsFeed } from '../components/DnsFlow'
+import { DnsChain, DnsMetrics, DnsNodeDrawer, DnsPrivacy, DnsStations } from '../components/DnsPanels'
+import type { NodeId } from '../components/dns-model'
+import { Badge, Card, DevIcon, Seg, SrcError } from '../components/ui'
+import { clock, num, pct, ms } from '../format'
 
-export default function Dns({ full }: { full: Full }) {
+type Tab = 'live' | 'stats' | 'privacy' | 'settings'
+const TABS: [Tab, string][] = [['live', 'Live'], ['stats', 'Statistik'], ['privacy', 'Datenschutz'], ['settings', 'Einstellungen']]
+
+export default function Dns({ full, section }: { full: Full; section?: string }) {
   const ag = full.adguard
   const top = full.dns_top
+  const flow = full.dns_flow
+  const tab: Tab = TABS.find(([id]) => id === section)?.[0] || (flow ? 'live' : 'stats')
+  const [node, setNode] = useState<NodeId | null>(null)
   const [showHidden, setShowHidden] = useState(false)
   const [pattern, setPattern] = useState('')
   const [toast, setToast] = useState('')
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 5000) }
-  if (!ag) return <Card title="AdGuard"><SrcError src={full.sources.adguard} label="AdGuard" /></Card>
+  if (!ag && !flow) return <Card title="AdGuard"><SrcError src={full.sources.adguard} label="AdGuard" /><SrcError src={full.sources.dns_log} label="Abfrageprotokoll" /></Card>
   const now = Math.floor(Date.now() / 3600000) * 3600
-  const hours = ag.series_q.map((q, i) => ({ label: clock(now - (ag.series_q.length - 1 - i) * 3600), a: q, b: ag.series_b[i] || 0 }))
+  const hours = flow ? flow.hours.map((h) => ({ label: clock(h.t), a: h.q, b: h.b }))
+    : (ag?.series_q || []).map((q, i, a) => ({ label: clock(now - (a.length - 1 - i) * 3600), a: q, b: ag?.series_b[i] || 0 }))
   const byMac = new Map(full.devices.map((d) => [d.mac, d]))
   const byIp = new Map<string, typeof full.devices[number]>()
   for (const d of full.devices) for (const ip of [...d.ipv4, ...d.ipv6]) byIp.set(ip, d)
+  const nameOf = (q: { mac?: string | null; ip: string }) => (q.mac ? byMac.get(q.mac)?.name : undefined) || byIp.get(q.ip)?.name || (q.ip === '127.0.0.1' ? 'AdGuard-Host' : q.ip)
   const hidden = top?.hidden || []
+  const queries = flow?.total ?? ag?.queries ?? 0
+  const blocked = flow?.counts.blocked ?? ag?.blocked ?? 0
   return (
     <>
-      <div className="grid">
-        <Card className="c3" title="Anfragen (24 Std)"><div className="kpi"><div className="v">{num(ag.queries)}</div><div className="s">{top ? num(top.unique) + ' verschiedene Domains' : ''}</div></div></Card>
-        <Card className="c3" title="Blockiert"><div className="kpi"><div className="v" style={{ color: 'var(--bad)' }}>{num(ag.blocked)}<small>{pct((100 * ag.blocked) / Math.max(ag.queries, 1), 1)}</small></div></div></Card>
-        <Card className="c3" title="Antwortzeit"><div className="kpi"><div className="v">{ag.avg_ms}<small>ms Ø</small></div></div></Card>
-        <Card className="c3" title="Schutz" act={<Badge t={ag.protection ? 'ok' : 'warn'}>{ag.protection ? 'aktiv' : 'aus'}</Badge>}><div className="kpi"><div className="v" style={{ fontSize: 18 }}>AdGuard {ag.version}</div></div></Card>
+      {flow && <Seg value={tab} options={TABS} onChange={(value) => go('dns', value)} />}
+      <SrcError src={full.sources.dns_log} label="Abfrageprotokoll" />
+      <div className="grid dns-kpis">
+        <Card className="c3" title="Anfragen (24 Std)"><div className="kpi"><div className="v">{num(queries)}</div><div className="s">{flow ? flow.qps.toLocaleString('de-DE') + ' Anfragen/s' : top ? num(top.unique) + ' verschiedene Domains' : ''}</div></div></Card>
+        <Card className="c3" title="Blockiert"><div className="kpi"><div className="v" style={{ color: 'var(--bad)' }}>{num(blocked)}<small>{pct((100 * blocked) / Math.max(queries, 1), 1)}</small></div></div></Card>
+        <Card className="c3" title="Antwortzeit"><div className="kpi"><div className="v">{ms(flow?.p50 ?? ag?.avg_ms).replace(' ms', '')}<small>ms {flow ? 'p50' : 'Ø'}</small></div>
+          {flow && <div className="s"><span>p95 {ms(flow.p95)}</span><span>· Cache {pct(100 * flow.counts.cache / Math.max(1, queries), 1)}</span></div>}
+        </div></Card>
+        <Card className="c3" title="Schutz" act={ag && <Badge t={ag.protection ? 'ok' : 'warn'}>{ag.protection ? 'aktiv' : 'aus'}</Badge>}><div className="kpi"><div className="v" style={{ fontSize: 18 }}>AdGuard {ag?.version}</div>
+          {flow && <div className="s">{flow.anonymized ? 'Anonymized DNSCrypt' : flow.upstreams.join(' · ') || '–'}{flow.special?.length ? ' · ' + flow.special.length + ' Sonderwege' : ''}{flow.win ? ' · Reserve ' + num(flow.win.counts.fallback || 0) + ' in ' + Math.max(1, Math.round(flow.win.s / 60)) + ' min' : ''}</div>}
+        </div></Card>
       </div>
+      {flow && tab === 'live' && <>
+        <DnsFlow flow={flow} deviceCount={full.devices.filter((d) => d.online).length} onNode={setNode} />
+        <div className="grid">
+          <div className="c8 dns-feed-card"><DnsFeed flow={flow} onDevice={openDevice} nameOf={nameOf} /></div>
+          <div className="c4"><DnsStations flow={flow} select={setNode} /></div>
+        </div>
+        <DnsChain flow={flow} />
+      </>}
+      {flow && tab === 'privacy' && <DnsPrivacy flow={flow} full={full} />}
+      {node && flow && <DnsNodeDrawer flow={flow} node={node} close={() => setNode(null)} nameOf={nameOf} onDevice={(mac) => { setNode(null); openDevice(mac) }} />}
+      {(!flow || tab === 'stats') && <>
       <Card title="Anfragen pro Stunde" icon={<ShieldCheck size={16} />} act={<div className="legend"><span><i style={{ background: 'var(--violet)' }} />Anfragen</span><span><i style={{ background: 'var(--bad)' }} />Blockiert</span></div>}>
         <Bars h={180} fmt={num} data={hours} a={{ color: 'var(--violet)', label: 'Anfragen' }} b={{ color: 'var(--bad)', label: 'Blockiert' }} />
       </Card>
+      {flow && <DnsMetrics flow={flow} />}
       <div className="row wrap" style={{ gap: 8 }}>
         <button className="btn sm" onClick={() => setShowHidden(!showHidden)}>
           {showHidden ? <Eye size={14} /> : <EyeOff size={14} />} Ausgeblendete Domains ({hidden.length})
@@ -71,7 +102,12 @@ export default function Dns({ full }: { full: Full }) {
           })}</div>
         </Card>
       </div>
-      <AdguardSettings toast={say} />
+      </>}
+      {flow && tab === 'settings' && <Card title="Upstreams">
+        <dl className="kv"><dt>AdGuard</dt><dd>{flow.upstreams.join(' · ') || '–'}</dd>
+          <dt>Reserve</dt><dd>{flow.fallback.join(' · ') || '–'}</dd><dt>Router</dt><dd>{flow.router.join(' → ') || '–'}</dd></dl>
+      </Card>}
+      {(!flow || tab === 'settings') && <AdguardSettings toast={say} readOnly={full.setup?.read_only} />}
       {toast && <div className="toast">{toast}</div>}
     </>
   )

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { Plug, Save, Zap } from 'lucide-react'
+import { Palette, Plug, RotateCcw, Save, Zap } from 'lucide-react'
 import { api } from '../api'
-import { Badge, Card, Dot } from '../components/ui'
+import { Badge, Card, Dot, Seg } from '../components/ui'
+import { PALETTES, PaletteId, THEMES, ThemeId, colorDistance, contrast, paletteAccent, paletteColor, setAppearance, useAppearance } from '../theme'
 import { ago } from '../format'
 
 type Field = { key: string; label: string; kind: 'text' | 'secret'; value: string; set: boolean | null }
@@ -16,18 +17,82 @@ export default function Settings() {
   useEffect(() => { load() }, [])
   return (
     <>
+      <Appearance />
       <Card title="Integrationen" icon={<Plug size={16} />}>
         <div className="dim" style={{ fontSize: 13, marginBottom: 14 }}>
-          Zugangsdaten liegen nur auf der OPNsense (secrets.json, nur für root lesbar). Passwortfelder bleiben leer, solange du
+          Zugangsdaten liegen in secrets.json auf dem Dashboard-Host. Passwortfelder bleiben leer, solange du
           nichts Neues einträgst. Beim Speichern wird die Verbindung zuerst getestet, Änderungen gelten sofort ohne Neustart.
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 420px), 1fr))', gap: 14 }}>
           {(list || []).map((i) => <IntegCard key={i.name} i={i} onSaved={load} />)}
         </div>
         {!list && <div className="empty">Lade …</div>}
       </Card>
     </>
   )
+}
+
+/** theme choice, stored in this browser only (theme.ts) */
+function Appearance() {
+  const a = useAppearance()
+  const k = a.theme === 'kontur'
+  const acc = (a.accent || (k ? paletteAccent(a.palette) : '#808080')).toLowerCase()
+  const hint = k && a.accent ? accentHint(acc, a.palette) : ''
+  return (
+    <Card title="Darstellung" icon={<Palette size={16} />} act={<span className="dim">nur in diesem Browser</span>}>
+      <div className="look">
+        <div className="look-row">
+          <span className="lbl-sm">Thema</span>
+          <Seg value={a.theme} onChange={(theme: ThemeId) => setAppearance({ theme })} options={THEMES} />
+        </div>
+        {k && (
+          <>
+            <div className="look-row">
+              <span className="lbl-sm">Palette</span>
+              <div className="look-pals" role="radiogroup" aria-label="Palette">
+                {PALETTES.map(([id, name, desc]) => (
+                  <button key={id} role="radio" aria-checked={a.palette === id} className={'look-pal kp-' + id + (a.palette === id ? ' on' : '')}
+                    onClick={() => setAppearance({ palette: id })}>
+                    <span className="look-sw" aria-hidden="true"><i /><i /><i /><i /></span>
+                    <span className="look-name">{name}</span>
+                    <span className="look-desc">{desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="look-row">
+              <span className="lbl-sm">Akzent</span>
+              <div className="look-acc">
+                <input type="color" className="look-color" aria-label="Akzentfarbe frei wählen" value={acc}
+                  onChange={(e) => setAppearance({ accent: e.target.value })} />
+                <div className="look-presets" role="group" aria-label="Akzent-Vorlagen">
+                  {PALETTES.map(([id, name]) => {
+                    const c = paletteAccent(id)
+                    return <button key={id} className={'look-preset' + (acc === c ? ' on' : '')} title={name + ' ' + c} aria-label={'Akzent ' + name}
+                      style={{ ['--sw' as any]: c }} onClick={() => setAppearance({ accent: c === paletteAccent(a.palette) ? null : c })} />
+                  })}
+                </div>
+                <span className="mono dim">{a.accent ? acc : 'Palette · ' + acc}</span>
+                {a.accent && <button className="btn sm" onClick={() => setAppearance({ accent: null })}><RotateCcw size={13} />Palette-Standard</button>}
+              </div>
+            </div>
+            {hint && <div className="look-row"><span className="lbl-sm" /><span className="src-err">{hint}</span></div>}
+          </>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+/** warn when a picked accent is hard to read or looks like a status colour */
+function accentHint(acc: string, p: PaletteId) {
+  const win = paletteColor(p, '--k-window')
+  if (/^#[0-9a-f]{6}$/i.test(win) && contrast(acc, win) < 3) return 'Dieser Akzent ist auf dem Fensterhintergrund schwer lesbar.'
+  const near = ([['--k-ok', 'der Statusfarbe für OK'], ['--k-warn', 'der Statusfarbe für Warnung'], ['--k-bad', 'der Statusfarbe für Fehler']] as const).find(([v]) => {
+    const c = paletteColor(p, v)
+    return /^#[0-9a-f]{6}$/i.test(c) && colorDistance(acc, c) < 115
+  })
+  return near ? `Dieser Akzent ähnelt ${near[1]}; Status bleibt an Symbol und Text erkennbar, aber schwerer.` : ''
 }
 
 function IntegCard({ i, onSaved }: { i: Integ; onSaved: () => void }) {

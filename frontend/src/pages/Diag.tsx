@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Download, ExternalLink, Gauge, Play, Square, Stethoscope, Trash2 } from 'lucide-react'
 import { api, Full } from '../api'
 import { Card, Seg } from '../components/ui'
-import { bytes } from '../format'
+import { bytes, ms } from '../format'
 
 type Tool = 'ping' | 'traceroute' | 'dns' | 'port' | 'route' | 'capture' | 'speedtest'
 type Src = { device: string; descr: string; v4: string[]; v6: string[] }
@@ -16,8 +16,10 @@ const when = (t: number) => new Date(t * 1000).toLocaleString('de-DE', { day: '2
 
 export default function Diag({ full }: { full: Full }) {
   const [tool, setTool] = useState<Tool>('ping')
+  const home = full.setup?.home
+  const [source, setSource] = useState('router')
   const [srcs, setSrcs] = useState<Src[]>([])
-  const [f, setF] = useState<Record<string, string>>({ target: '', iface: '', count: '4', size: '56', family: '', hops: '20', icmp: '0', numeric: '1', type: 'A', server: '127.0.0.1', port: '443', filter: '', seconds: '15', ccount: '50' })
+  const [f, setF] = useState<Record<string, string>>({ target: '', iface: '', count: '4', size: '56', family: '', hops: '20', icmp: '0', numeric: '1', type: 'A', server: home ? '192.168.1.11' : '127.0.0.1', port: '443', filter: '', seconds: '15', ccount: '50' })
   const [lines, setLines] = useState<string[]>([])
   const [running, setRunning] = useState(false)
   const [err, setErr] = useState('')
@@ -30,13 +32,14 @@ export default function Diag({ full }: { full: Full }) {
   const box = useRef<HTMLPreElement>(null)
   useEffect(() => { api<{ sources: Src[] }>('/api/diag/sources').then((r) => setSrcs(r.sources)).catch(() => {}) }, [])
   useEffect(() => () => es.current?.close(), [])
-  const loadSt = () => api('/api/diag/speedtest').then(setSt).catch(() => {})
-  useEffect(() => { if (tool === 'speedtest') loadSt() }, [tool])
+  const loadSt = () => api('/api/diag/speedtest?source=' + source).then(setSt).catch(() => {})
+  useEffect(() => { if (tool === 'speedtest') loadSt() }, [tool, source])
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [lines])
   const up = (k: string, v: string) => setF((o) => ({ ...o, [k]: v }))
 
   function params() {
     const p: Record<string, string> = { tool, target: f.target.trim(), iface: f.iface, family: f.family }
+    if (home) p.source = tool === 'capture' ? 'router' : source
     if (tool === 'ping') Object.assign(p, { count: f.count, size: f.size })
     if (tool === 'traceroute') Object.assign(p, { hops: f.hops, icmp: f.icmp, numeric: f.numeric })
     if (tool === 'dns') Object.assign(p, { type: f.type, server: f.server, reverse: f.type === 'PTR' ? '1' : '0' })
@@ -98,10 +101,15 @@ export default function Diag({ full }: { full: Full }) {
   const srcOpts = srcs.filter((s) => s.v4.length || s.v6.length)
   return (
     <>
-      <Card title="Diagnose" icon={<Stethoscope size={16} />} act={<span>läuft auf der OPNsense</span>}>
+      <Card title="Diagnose" icon={<Stethoscope size={16} />}>
         <div className="col" style={{ gap: 14 }}>
           <Seg value={tool} onChange={(t) => { setTool(t); setErr('') }} options={TOOLS} />
           <div className="row wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
+            {home && <label className="dlabel">Quelle
+              <select className="input" disabled={tool === 'capture'} value={tool === 'capture' ? 'router' : source} onChange={(e) => { setSource(e.target.value); up('iface', '') }}>
+                <option value="router">Router</option><option value="unraid">Unraid</option><option value="dashboard">Dashboard-Host</option>
+              </select>
+            </label>}
             {needTarget && (
               <label className="dlabel grow" style={{ minWidth: 240 }}>{tool === 'dns' ? 'Name oder IP' : 'Ziel (IP oder Hostname)'}
                 <input className="input mono" list="diag-targets" value={f.target} onChange={(e) => up('target', e.target.value)} placeholder={tool === 'dns' ? 'example.com' : '1.1.1.1'}
@@ -112,7 +120,7 @@ export default function Diag({ full }: { full: Full }) {
                 </datalist>
               </label>
             )}
-            {tool !== 'dns' && tool !== 'route' && (
+            {tool !== 'dns' && tool !== 'route' && (!home || source === 'router' || tool === 'capture') && (
               <label className="dlabel" style={{ width: 230 }}>{tool === 'capture' ? 'Interface' : 'Quelle (Interface)'}
                 <select className="input" value={f.iface} onChange={(e) => up('iface', e.target.value)}>
                   {tool !== 'capture' && <option value="">automatisch (Routing)</option>}
@@ -146,18 +154,18 @@ export default function Diag({ full }: { full: Full }) {
             {tool === 'dns' && <>
               <label className="dlabel" style={{ width: 110 }}>Typ<select className="input" value={f.type} onChange={(e) => up('type', e.target.value)}>{['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'PTR', 'SRV', 'SOA', 'CAA'].map((t) => <option key={t}>{t}</option>)}</select></label>
               <label className="dlabel" style={{ width: 230 }}>Server<select className="input" value={f.server} onChange={(e) => up('server', e.target.value)}>
-                <option value="127.0.0.1">OPNsense (127.0.0.1)</option>
+                {home ? <><option value="192.168.1.11">AdGuard (192.168.1.11)</option><option value="192.168.1.1">Router (192.168.1.1)</option><option value="2620:fe::fe">Quad9 IPv6</option></> : <option value="127.0.0.1">Lokaler DNS (127.0.0.1)</option>}
                 <option value="1.1.1.1">Cloudflare 1.1.1.1</option><option value="9.9.9.9">Quad9 9.9.9.9</option><option value="8.8.8.8">Google 8.8.8.8</option>
               </select></label>
             </>}
             {tool === 'port' && <label className="dlabel" style={{ width: 100 }}>Port<input className="input mono" value={f.port} onChange={(e) => up('port', e.target.value.replace(/\D/g, ''))} /></label>}
             {tool === 'capture' && <>
-              <label className="dlabel grow" style={{ minWidth: 260 }}>Filter (tcpdump)<input className="input mono" value={f.filter} onChange={(e) => up('filter', e.target.value)} placeholder="host 192.168.1.10 and port 443" /></label>
+              <label className="dlabel grow" style={{ minWidth: 230 }}>Filter (tcpdump)<input className="input mono" value={f.filter} onChange={(e) => up('filter', e.target.value)} placeholder="host 192.168.1.10 and port 443" /></label>
               <label className="dlabel" style={{ width: 90 }} title="höchstens 5000">Pakete<input className="input mono" value={f.ccount} onChange={(e) => up('ccount', e.target.value.replace(/\D/g, ''))} /></label>
               <label className="dlabel" style={{ width: 90 }} title="höchstens 300">max. Sek.<input className="input mono" value={f.seconds} onChange={(e) => up('seconds', e.target.value.replace(/\D/g, ''))} /></label>
             </>}
             {running ? <button className="btn" onClick={stop}><Square size={13} />Stopp</button>
-              : <button className="btn primary" onClick={run} disabled={(needTarget && !f.target.trim()) || (tool === 'speedtest' && st.installed === false)}><Play size={13} />Start</button>}
+              : <button className="btn primary" onClick={run} disabled={(needTarget && !f.target.trim()) || (tool === 'speedtest' && st.installed === false) || (home && tool === 'capture' && !full.diag_tools?.tcpdump)}><Play size={13} />Start</button>}
             <button className="btn ghost" title="Ausgabe leeren" onClick={() => setLines([])}><Trash2 size={13} /></button>
             {tool === 'capture' && pcap && (
               <a className="btn primary" href={'/api/diag/pcap/' + pcap.token} download={pcap.name} title="pcap-Datei, öffnet sich in Wireshark">
@@ -165,8 +173,9 @@ export default function Diag({ full }: { full: Full }) {
               </a>
             )}
           </div>
-          {tool === 'capture' && <div className="dim" style={{ fontSize: 12, marginTop: -6 }}>Jeder Mitschnitt wird zusätzlich als .pcap gespeichert (2 Std. abrufbar, höchstens 200 MB). Stopp beendet sauber, die Datei bleibt vollständig.</div>}
-          {tool === 'speedtest' && st.installed === false && (
+          {tool === 'capture' && <div className="dim" style={{ fontSize: 12, marginTop: -6 }}>{home && !full.diag_tools?.tcpdump ? 'tcpdump fehlt auf dem Router.' : 'Der Mitschnitt ist zwei Stunden als PCAP abrufbar.'}</div>}
+          {tool === 'speedtest' && st.installed === false && home && <div className="dim">Die Ookla-CLI ist auf dieser Quelle nicht installiert.</div>}
+          {tool === 'speedtest' && st.installed === false && !home && (
             <div className="src-err" style={{ alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span className="grow">Der Speedtest nutzt die offizielle CLI von Ookla (speedtest.net). Sie ist nicht im Paket enthalten und wird von install.speedtest.net
                 geladen. Mit der Installation stimmst du der <a href="https://www.speedtest.net/about/eula" target="_blank" rel="noreferrer">Lizenz</a> und
@@ -177,7 +186,7 @@ export default function Diag({ full }: { full: Full }) {
           )}
           {tool === 'speedtest' && <SpeedLive live={live ?? (st.history[0] ? { phase: 'last', p: 1, down: st.history[0].down, up: st.history[0].up, ping: st.history[0].ping, server: st.history[0].server } : null)} running={running} lastT={!live ? st.history[0]?.t : undefined} />}
           {err && <div className="err">{err}</div>}
-          <pre ref={box} className="console" style={tool === 'speedtest' ? { minHeight: 160 } : undefined}>{lines.length ? lines.join('\n') : tool === 'speedtest' ? 'Misst die Internetleitung der OPNsense über speedtest.net (Ookla). Dauert etwa 25 Sekunden und lastet die Leitung voll aus.' : 'Ausgabe erscheint hier live.'}</pre>
+          <pre ref={box} className="console" style={tool === 'speedtest' ? { minHeight: 160 } : undefined}>{lines.length ? lines.join('\n') : tool === 'speedtest' ? 'Misst Durchsatz und Latenz über speedtest.net (Ookla).' : 'Ausgabe erscheint hier live.'}</pre>
         </div>
       </Card>
       {tool === 'speedtest' && st.history.length > 0 && <SpeedHistory rows={st.history} />}
@@ -200,7 +209,7 @@ function SpeedLive({ live, running, lastT }: { live: StLive | null; running: boo
       <div className="row wrap" style={{ gap: 28 }}>
         {k('Download', fmtMbps(live?.down), 'Mbit/s', ph === 'download')}
         {k('Upload', fmtMbps(live?.up), 'Mbit/s', ph === 'upload')}
-        {k('Ping', live?.ping != null ? live.ping.toFixed(1) : '–', 'ms', ph === 'ping')}
+        {k('Ping', live?.ping != null ? ms(live.ping).replace(' ms', '') : '–', 'ms', ph === 'ping')}
         <div className="col grow" style={{ gap: 6, minWidth: 200, justifyContent: 'flex-end' }}>
           <div className="row dim" style={{ fontSize: 12.5 }}><span className="grow">{label}</span><span>{live?.server || ''}</span></div>
           <div className={'meter' + (ph === 'done' ? ' ok' : '')}><i style={{ width: `${Math.round(overall * 100)}%` }} /></div>
@@ -222,9 +231,9 @@ function SpeedHistory({ rows }: { rows: StEntry[] }) {
                 <td className="num">{when(r.t)}</td>
                 <td className="r num"><b>{fmtMbps(r.down)}</b> <span className="dim">Mbit/s</span></td>
                 <td className="r num"><b>{fmtMbps(r.up)}</b> <span className="dim">Mbit/s</span></td>
-                <td className="r num">{r.ping} ms</td>
-                <td className="r num dim">{r.jitter} ms</td>
-                <td className="r num dim">{r.loaded_down} / {r.loaded_up} ms</td>
+                <td className="r num">{ms(r.ping)}</td>
+                <td className="r num dim">{ms(r.jitter)}</td>
+                <td className="r num dim">{ms(r.loaded_down).replace(' ms', '')} / {ms(r.loaded_up)}</td>
                 <td className="ell" style={{ maxWidth: 260 }} title={r.server + ' · ' + r.isp}>{r.server}</td>
                 <td className="mono dim" style={{ fontSize: 12 }} title={r.ip}>{r.iface} · {r.ip?.includes(':') ? 'IPv6' : 'IPv4'}</td>
                 <td className="r">{r.url && <a className="icon-btn" href={r.url} target="_blank" rel="noreferrer" title="Ergebnis auf speedtest.net"><ExternalLink size={14} /></a>}</td>

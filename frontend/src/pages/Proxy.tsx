@@ -1,18 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ArrowLeftRight, ExternalLink, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronRight, ExternalLink, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { api, Full } from '../api'
 import { Badge, Card } from '../components/ui'
 
 type Entry = {
   uuid: string; domain: string; host: string; port: string; https: boolean; websocket: boolean
   rewrite: string | null; locations: any[]; certificate: string
+  enabled?: boolean
 }
 // domain suffix and rewrite answer come from the box (most common parent domain of the existing entries, LAN IP)
 let SUFFIX = ''
 let ANSWER = ''
 
-function statusInfo(e: Entry, s: number | string | undefined): [('ok' | 'warn' | 'bad' | undefined), string, string?] {
-  if (s === undefined) return [undefined, 'prüfe …']
+type Health = number | string | { ok?: boolean; enabled?: boolean }
+function statusInfo(e: Entry, s: Health | undefined, home?: boolean): [('ok' | 'warn' | 'bad' | undefined), string, string?] {
+  if (s === undefined) return [undefined, home ? (e.enabled ? 'Aktiv' : 'Deaktiviert') : 'prüfe …']
+  if (typeof s === 'object') return !s.enabled ? [undefined, 'Deaktiviert'] : s.ok === true ? ['ok', 'nginx aktiv'] : s.ok === false ? ['bad', 'nginx-Fehler'] : [undefined, 'Aktiv']
   if (typeof s === 'string') return ['bad', s.includes('Timeout') ? 'keine Antwort' : 'nicht erreichbar', 'Das Ziel antwortet nicht. Läuft das Gerät bzw. der Dienst?']
   if (s < 400) return ['ok', String(s)]
   if (s === 400 && !e.https && ['443', '8443', '9443'].includes(e.port)) return ['bad', '400', 'Das Ziel erwartet HTTPS. Stell das Protokoll auf HTTPS.']
@@ -23,7 +26,9 @@ function statusInfo(e: Entry, s: number | string | undefined): [('ok' | 'warn' |
 
 export default function Proxy({ full }: { full: Full }) {
   const [entries, setEntries] = useState<Entry[] | null>(null)
-  const [health, setHealth] = useState<Record<string, number | string>>({})
+  const [health, setHealth] = useState<Record<string, Health>>({})
+  const home = full.setup?.home
+  const canWrite = !full.setup?.read_only && (!home || full.setup?.npm_write)
   const [edit, setEdit] = useState<Entry | 'new' | null>(null)
   const [toast, setToast] = useState('')
   const [err, setErr] = useState('')
@@ -33,32 +38,32 @@ export default function Proxy({ full }: { full: Full }) {
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), 7000); return () => clearTimeout(t) } }, [toast])
   const byIp = useMemo(() => {
     const m = new Map<string, string>()
-    for (const d of full.devices) for (const ip of d.ipv4) m.set(ip, d.name)
-    m.set('127.0.0.1', 'OPNsense (lokal)')
+    for (const d of full.devices) for (const ip of [...d.ipv4, ...d.ipv6]) m.set(ip, d.name)
+    m.set('127.0.0.1', home ? 'VPS (lokal)' : 'OPNsense (lokal)')
     return m
-  }, [full.devices])
+  }, [full.devices, home])
 
   return (
     <>
-      <Card title="Reverse Proxy" icon={<ArrowLeftRight size={16} />} flush
-        act={<><button className="btn sm ghost" onClick={check}><RefreshCw size={13} />Status prüfen</button><button className="btn sm primary" onClick={() => setEdit('new')}><Plus size={14} />Neuer Eintrag</button></>}>
+      <Card title={home ? 'Nginx Proxy Manager · VPS' : 'Reverse Proxy'} icon={<ArrowLeftRight size={16} />} flush
+        act={<><button className="btn sm ghost" onClick={check}><RefreshCw size={13} />Status prüfen</button>{canWrite && <button className="btn sm primary" onClick={() => setEdit('new')}><Plus size={14} />Neuer Eintrag</button>}</>}>
         {err && <div className="err" style={{ padding: 16 }}>{err}</div>}
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Domain</th><th>Ziel</th><th>Protokoll</th><th>DNS (AdGuard)</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {(entries || []).map((e) => {
-                const [t, label, hint] = statusInfo(e, health[e.domain])
+                const [t, label, hint] = statusInfo(e, health[e.domain], home)
                 return (
                   <tr key={e.uuid} onClick={() => setEdit(e)}>
                     <td><div className="row gap6"><b>{e.domain}</b><a href={'https://' + e.domain} target="_blank" rel="noreferrer" onClick={(x) => x.stopPropagation()} className="dim" title="Öffnen"><ExternalLink size={13} /></a></div></td>
                     <td><div className="col" style={{ gap: 0 }}><span className="mono">{e.host}:{e.port}</span><span className="dim" style={{ fontSize: 12 }}>{byIp.get(e.host) || ''}</span></div></td>
                     <td><div className="row gap6"><Badge t={e.https ? 'acc' : undefined}>{e.https ? 'HTTPS' : 'HTTP'}</Badge>{e.websocket && <Badge>WebSocket</Badge>}</div></td>
-                    <td>{e.rewrite ? <span className="mono dim">→ {e.rewrite}</span> : (
-                      <button className="btn sm" onClick={async (x) => { x.stopPropagation(); await api('/api/proxy/rewrite', { method: 'POST', body: JSON.stringify({ domain: e.domain }) }); setToast('DNS-Rewrite für ' + e.domain + ' angelegt.'); load() }}>
-                        <Plus size={13} />Rewrite anlegen</button>)}</td>
+                    <td>{e.rewrite ? <span className="mono dim">→ {e.rewrite}</span> : !full.setup?.read_only ? (
+                      <button className="btn sm" onClick={async (x) => { x.stopPropagation(); try { await api('/api/proxy/rewrite', { method: 'POST', body: JSON.stringify({ domain: e.domain }) }); setToast('DNS-Rewrite für ' + e.domain + ' angelegt.'); load() } catch (err) { setErr((err as Error).message) } }}>
+                        <Plus size={13} />Rewrite anlegen</button>) : '–'}</td>
                     <td title={hint}><div className="col" style={{ gap: 2 }}><Badge t={t}>{label}</Badge>{hint && t !== 'ok' && <span className="dim" style={{ fontSize: 11.5, whiteSpace: 'normal', maxWidth: 260 }}>{hint}</span>}</div></td>
-                    <td className="r"><Pencil size={14} className="dim" /></td>
+                    <td className="r">{canWrite ? <Pencil size={14} className="dim" /> : <ChevronRight size={14} className="dim" />}</td>
                   </tr>
                 )
               })}
@@ -67,21 +72,21 @@ export default function Proxy({ full }: { full: Full }) {
           {!entries && !err && <div className="empty">Lade …</div>}
         </div>
       </Card>
-      <div className="dim" style={{ fontSize: 12.5 }}>
+      {!home && <div className="dim" style={{ fontSize: 12.5 }}>
         Ein Eintrag hier legt im nginx-Plugin automatisch Upstream-Server, Upstream, Location und HTTP-Server an und auf Wunsch den
         DNS-Rewrite in AdGuard. Neue Einträge übernehmen Zertifikat und Einstellungen eines bestehenden Eintrags.{SUFFIX && <> Am besten passt ein Wildcard-Zertifikat für *{SUFFIX}.</>}
-      </div>
-      {edit && <ProxyEditor entry={edit === 'new' ? null : edit} full={full} onClose={() => setEdit(null)}
+      </div>}
+      {edit && <ProxyEditor readOnly={!canWrite} entry={edit === 'new' ? null : edit} full={full} onClose={() => setEdit(null)}
         onDone={(m) => { setEdit(null); setToast(m); load(); setTimeout(check, 1500) }} />}
       {toast && <div className="toast">{toast}</div>}
     </>
   )
 }
 
-function ProxyEditor({ entry, full, onClose, onDone }: { entry: Entry | null; full: Full; onClose: () => void; onDone: (m: string) => void }) {
+function ProxyEditor({ entry, full, readOnly, onClose, onDone }: { entry: Entry | null; full: Full; readOnly: boolean; onClose: () => void; onDone: (m: string) => void }) {
   const isNew = !entry
   const [sub, setSub] = useState(entry ? '' : '')
-  const [custom, setCustom] = useState(false)
+  const [custom, setCustom] = useState(!SUFFIX)
   const [domain, setDomain] = useState(entry?.domain || '')
   const [host, setHost] = useState(entry?.host || '')
   const [port, setPort] = useState(entry?.port || '')
@@ -120,10 +125,19 @@ function ProxyEditor({ entry, full, onClose, onDone }: { entry: Entry | null; fu
       <div className="scrim" onClick={onClose} />
       <aside className="drawer">
         <div className="drawer-h">
-          <div className="col grow"><b style={{ fontSize: 17 }}>{isNew ? 'Neuer Proxy-Eintrag' : entry!.domain}</b><span className="dim" style={{ fontSize: 12.5 }}>nginx-Reverse-Proxy auf der OPNsense</span></div>
+          <div className="col grow"><b style={{ fontSize: 17 }}>{isNew ? 'Neuer Proxy-Eintrag' : entry!.domain}</b><span className="dim" style={{ fontSize: 12.5 }}>{full.setup?.home ? 'Nginx Proxy Manager · VPS' : 'nginx-Reverse-Proxy'}</span></div>
           <button className="icon-btn" onClick={onClose}><X size={18} /></button>
         </div>
         <div className="drawer-b">
+          {readOnly && entry ? <Card title="Weiterleitung">
+            <dl className="kv"><dt>Ziel</dt><dd className="mono">{entry.host}:{entry.port}</dd>
+              <dt>Protokoll</dt><dd>{entry.https ? 'HTTPS' : 'HTTP'}</dd>
+              <dt>WebSocket</dt><dd>{entry.websocket ? 'aktiv' : 'aus'}</dd>
+              <dt>DNS-Rewrite</dt><dd>{entry.rewrite || '–'}</dd></dl>
+            {entry.locations.map((l) => <div className="li row wrap" key={l.uuid}><b>{l.path}</b>
+              <span className="mono dim">{l.servers.map((s: { host: string; port: number }) => s.host + ':' + s.port).join(', ')}</span>
+            </div>)}
+          </Card> : <>
           <div className="form">
             {isNew && (
               custom ? (
@@ -177,6 +191,7 @@ function ProxyEditor({ entry, full, onClose, onDone }: { entry: Entry | null; fu
               </div>
             </div>
           )}
+          </>}
         </div>
       </aside>
     </>

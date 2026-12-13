@@ -1,0 +1,17 @@
+**
+!backend/
+!backend/*.py
+!backend/requirements-home.txt
+!frontend/
+!frontend/src/
+!frontend/src/**
+!frontend/public/
+!frontend/public/**
+!frontend/*.json
+!frontend/index.html
+!frontend/vite.config.ts
+!tools/
+!tools/home_setup.py
+!extras/
+!extras/unraid/
+!extras/unraid/netdash.conf

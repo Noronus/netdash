@@ -46,6 +46,7 @@ import time
 CONFIG_FILE = os.environ.get("NETDASH_VPS_CONFIG", "/etc/netdash-vps/config.json")
 DEFAULTS = {
     "wan_ip": "",                 # public address; empty = source address of the default route
+    "wan_ipv6": "",               # public IPv6; empty = source address of the IPv6 default route
     "dir": "/etc/netdash-vps",    # forwards.json lives here
     "home_nets": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],  # allowed forward targets
     "wg_net": "10.99.0.0/24",     # new WireGuard tunnels get the next free /30 from here
@@ -70,17 +71,20 @@ def _config():
 CFG = _config()
 
 
-def _wan_ip():
-    if CFG["wan_ip"]:
-        return CFG["wan_ip"]
+def _wan_ip(family=4):
+    key = "wan_ip" if family == 4 else "wan_ipv6"
+    if CFG[key]:
+        return str(ipaddress.ip_address(CFG[key]))
     try:
-        r = json.loads(subprocess.run(["ip", "-j", "route", "get", "1.1.1.1"], capture_output=True, text=True).stdout)
+        peer = "1.1.1.1" if family == 4 else "2606:4700:4700::1111"
+        r = json.loads(subprocess.run(["ip", "-%d" % family, "-j", "route", "get", peer], capture_output=True, text=True).stdout)
         return r[0]["prefsrc"]
     except Exception:
         return ""
 
 
 WAN_IP = _wan_ip()
+WAN_IPV6 = _wan_ip(6)
 DIR = CFG["dir"]
 CONF = os.path.join(DIR, "forwards.json")
 PENDING = os.path.join(DIR, "forwards.pending.json")
@@ -150,47 +154,59 @@ def validate(fwds):
         enabled = bool(f.get("enabled", True))
         if enabled and (proto, port) in used:
             raise ValueError("%s/%d nutzt der VPS selbst (z. B. SSH, Proxy, NetBird), kann nicht weitergeleitet werden" % (proto, port))
-        if enabled and (proto, port) in seen:
+        slot = (ip.version, proto, port)
+        if enabled and slot in seen:
             raise ValueError("%s/%d ist doppelt" % (proto, port))
-        seen.add((proto, port))
+        if enabled and not (WAN_IPV6 if ip.version == 6 else WAN_IP):
+            raise ValueError("Keine öffentliche IPv%d-Adresse am VPS" % ip.version)
+        if enabled:
+            seen.add(slot)
         comment = re.sub(r"[^\w .,:()/+@äöüÄÖÜß-]", "", str(f.get("comment", "")))[:60]
         clean.append({"proto": proto, "port": port, "to_ip": to_ip, "to_port": to_port, "comment": comment,
                       "enabled": enabled})
     return clean
 
 
-def ensure_chain():
-    if ipt("-t", "nat", "-S", CHAIN, check=False) == "":
-        ipt("-t", "nat", "-N", CHAIN, check=False)
-    jump = ["PREROUTING", "-d", WAN_IP, "-j", CHAIN]
-    if subprocess.run(["iptables", "-w", "5", "-t", "nat", "-C", *jump], capture_output=True).returncode != 0:
-        ipt("-t", "nat", "-I", *jump[:1], "1", *jump[1:])
+def ensure_chain(tool, addr):
+    if sh(tool, "-w", "5", "-t", "nat", "-S", CHAIN, check=False) == "":
+        sh(tool, "-w", "5", "-t", "nat", "-N", CHAIN)
+    jump = ["PREROUTING", "-d", addr, "-j", CHAIN]
+    if subprocess.run([tool, "-w", "5", "-t", "nat", "-C", *jump], capture_output=True).returncode != 0:
+        sh(tool, "-w", "5", "-t", "nat", "-I", *jump[:1], "1", *jump[1:])
+
+
+def forward_table(fwds, version):
+    lines = ["*nat", ":%s - [0:0]" % CHAIN]
+    for f in fwds:
+        ip = ipaddress.ip_address(f["to_ip"])
+        if not f["enabled"] or ip.version != version:
+            continue
+        c = (" -m comment --comment %s" % json.dumps("netdash: " + f["comment"])) if f["comment"] else ""
+        dest = "[%s]" % ip if version == 6 else str(ip)
+        lines.append("-A %s -p %s -m %s --dport %d%s -j DNAT --to-destination %s:%d"
+                     % (CHAIN, f["proto"], f["proto"], f["port"], c, dest, f["to_port"]))
+    lines.append("COMMIT")
+    return "\n".join(lines) + "\n"
 
 
 def apply_rules(fwds):
-    ensure_chain()
-    lines = ["*nat", ":%s - [0:0]" % CHAIN]
-    for f in fwds:
-        if not f["enabled"]:
+    for version, tool, addr in ((4, "iptables", WAN_IP), (6, "ip6tables", WAN_IPV6)):
+        if not addr or (version == 6 and not any(ipaddress.ip_address(f["to_ip"]).version == 6 for f in fwds)
+                        and not sh(tool, "-w", "5", "-t", "nat", "-S", CHAIN, check=False)):
             continue
-        c = (" -m comment --comment %s" % json.dumps("netdash: " + f["comment"])) if f["comment"] else ""
-        lines.append("-A %s -p %s -m %s --dport %d%s -j DNAT --to-destination %s:%d"
-                     % (CHAIN, f["proto"], f["proto"], f["port"], c, f["to_ip"], f["to_port"]))
-    lines.append("COMMIT")
-    # --noflush: only NETDASH-PF is replaced, every other chain stays as it is
-    sh("iptables-restore", "-w", "5", "--noflush", inp="\n".join(lines) + "\n")
+        ensure_chain(tool, addr)
+        sh(tool + "-restore", "-w", "5", "--noflush", inp=forward_table(fwds, version))
 
 
 def counters():
     out = {}
-    for line in ipt("-t", "nat", "-L", CHAIN, "-v", "-x", "-n", check=False).splitlines()[2:]:
-        p = line.split()
-        if len(p) < 9:
-            continue
-        m = re.search(r"dpt:(\d+)", line)
-        if m:
-            proto = {"6": "tcp", "17": "udp"}.get(p[3], p[3])
-            out[(proto, int(m.group(1)))] = {"packets": int(p[0]), "bytes": int(p[1])}
+    for family, tool in ((4, "iptables"), (6, "ip6tables")):
+        for line in sh(tool, "-w", "5", "-t", "nat", "-L", CHAIN, "-v", "-x", "-n", check=False).splitlines()[2:]:
+            p = line.split()
+            m = re.search(r"dpt:(\d+)", line)
+            if m and len(p) >= 9:
+                proto = {"6": "tcp", "17": "udp"}.get(p[3], p[3])
+                out[(family, proto, int(m.group(1)))] = {"packets": int(p[0]), "bytes": int(p[1])}
     return out
 
 
@@ -198,15 +214,16 @@ def cmd_status():
     fwds = load(PENDING) if os.path.exists(PENDING) else load(CONF)
     cnt = counters()
     for f in fwds:
-        c = cnt.get((f["proto"], f["port"]), {})
+        c = cnt.get((ipaddress.ip_address(f["to_ip"]).version, f["proto"], f["port"]), {})
         f["packets"], f["bytes"] = c.get("packets"), c.get("bytes")
     other = []
-    for line in ipt("-t", "nat", "-S", "PREROUTING", check=False).splitlines():
-        if "DNAT" in line and CHAIN not in line:
-            other.append(line)
+    for tool in ("iptables", "ip6tables"):
+        for line in sh(tool, "-w", "5", "-t", "nat", "-S", "PREROUTING", check=False).splitlines():
+            if "DNAT" in line and CHAIN not in line:
+                other.append(line)
     timer = subprocess.run(["systemctl", "is-active", TIMER + ".timer"], capture_output=True, text=True).stdout.strip()
     print(json.dumps({
-        "wan_ip": WAN_IP, "forwards_file": CONF, "forwards": fwds, "pending": os.path.exists(PENDING), "timer": timer,
+        "wan_ip": WAN_IP, "wan_ipv6": WAN_IPV6, "forwards_file": CONF, "forwards": fwds, "pending": os.path.exists(PENDING), "timer": timer,
         "other_dnat": other, "listeners": sorted("%s/%d" % x for x in listeners()),
         "time": int(time.time()),
     }))
@@ -215,11 +232,15 @@ def cmd_status():
 def cmd_apply():
     fwds = validate(json.loads(sys.stdin.read() or "[]"))
     save(PENDING, fwds)
-    apply_rules(fwds)
-    fw_refresh()
     subprocess.run(["systemctl", "stop", TIMER + ".timer"], capture_output=True)
     sh("systemd-run", "--unit", TIMER, "--on-active=%ds" % DEADMAN, "--timer-property=AccuracySec=1s",
-       "/usr/local/sbin/netdash-vps", "rollback", check=False)
+       "/usr/local/sbin/netdash-vps", "rollback")
+    try:
+        apply_rules(fwds)
+        fw_refresh()
+    except Exception:
+        cmd_rollback()
+        raise
     print(json.dumps({"ok": True, "deadman": DEADMAN}))
 
 
@@ -411,8 +432,9 @@ def fw_effective(c):
         fw = load(PENDING) if os.path.exists(PENDING) else load(CONF)
         for f in fw:
             if f.get("enabled"):
-                out.append({"id": "pf%s%d" % (f["proto"][0], f["port"]), "src": "forward", "action": "accept", "proto": f["proto"],
-                            "port": str(f["port"]), "family": "4",
+                family = str(ipaddress.ip_address(f["to_ip"]).version)
+                out.append({"id": "pf%s%d-%s" % (f["proto"][0], f["port"], family), "src": "forward", "action": "accept", "proto": f["proto"],
+                            "port": str(f["port"]), "family": family,
                             "comment": "Portfreigabe → %s:%d%s" % (f["to_ip"], f["to_port"], (" · " + f["comment"]) if f.get("comment") else "")})
     if c["auto"]["docker"]:
         for proto, port, name in docker_ports():

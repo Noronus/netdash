@@ -3,7 +3,7 @@ import { FileCode, Pencil, Play, Plus, Square, Trash2, Waypoints } from 'lucide-
 import { EditTunnel, NewTunnel, WgConfigView } from '../components/WgTunnel'
 import { api, Full, refreshState } from '../api'
 import { Badge, Card, Dot, SrcError } from '../components/ui'
-import { ago, bytes } from '../format'
+import { ago, bytes, ms } from '../format'
 
 function VpsWireGuard({ full }: { full: Full }) {
   const v = full.vps as any
@@ -14,6 +14,7 @@ function VpsWireGuard({ full }: { full: Full }) {
   const [show, setShow] = useState<{ name: string; config: string; fresh?: boolean } | null>(null)
   const tunnels: any[] = v?.wg || []
   if (!v) return null
+  const canWrite = !full.setup?.read_only && v.helper !== false
   async function act(name: string, action: string, warn?: string) {
     if (warn && !confirm(warn)) return
     setBusy(name); setMsg('')
@@ -27,7 +28,7 @@ function VpsWireGuard({ full }: { full: Full }) {
   const sorted = [...tunnels].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
   return (
     <Card title={`${v.name || 'VPS'} · WireGuard-Tunnel`} icon={<Waypoints size={16} />} flush
-      act={<><span>{tunnels.filter((t) => t.active).length} von {tunnels.length} aktiv</span><button className="btn sm primary" onClick={() => setCreating(true)}><Plus size={14} />Neuer Tunnel</button></>}>
+      act={<><span>{tunnels.filter((t) => t.active).length} von {tunnels.length} aktiv</span>{canWrite && <button className="btn sm primary" onClick={() => setCreating(true)}><Plus size={14} />Neuer Tunnel</button>}</>}>
       {v.wg_error && <div className="err" style={{ padding: '0 16px' }}>{v.wg_error}</div>}
       {msg && <div className="err" style={{ padding: '4px 16px' }}>{msg}</div>}
       <div className="tbl-wrap">
@@ -50,7 +51,7 @@ function VpsWireGuard({ full }: { full: Full }) {
                   <td className="r num">{p.rx != null ? bytes(p.rx) : '–'}</td>
                   <td className="r num">{p.tx != null ? bytes(p.tx) : '–'}</td>
                   <td className="r">
-                    <div className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
+                    {canWrite && <div className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
                       {t.active
                         ? <button className="btn sm" disabled={busy === t.name} onClick={() => act(t.name, 'down', `Tunnel ${label} stoppen? Die Gegenstelle verliert die Verbindung.`)}><Square size={12} />Stopp</button>
                         : <button className="btn sm" disabled={busy === t.name} onClick={() => act(t.name, 'up')}><Play size={12} />Start</button>}
@@ -58,7 +59,7 @@ function VpsWireGuard({ full }: { full: Full }) {
                       <button className="icon-btn" title="Bearbeiten (Adresse, Port, AllowedIPs, Bezeichnung)" disabled={busy === t.name} onClick={() => setEditing(t.name)}><Pencil size={14} /></button>
                       {t.has_client && <button className="icon-btn" title="Client-Konfiguration / QR-Code" onClick={() => showConfig(t.name)}><FileCode size={14} /></button>}
                       {t.created && <button className="icon-btn" title="Tunnel löschen" disabled={busy === t.name} onClick={() => act(t.name, 'delete', `Tunnel ${label} löschen? Das Gerät kann sich danach nicht mehr verbinden. Die Konfiguration wird auf dem VPS archiviert.`)}><Trash2 size={14} /></button>}
-                    </div>
+                    </div>}
                   </td>
                 </tr>
               )
@@ -80,9 +81,10 @@ export default function Vpn({ full }: { full: Full }) {
   const wgIfs = wg.filter((r) => r.type === 'interface' && !String(r.if).startsWith('wt'))
   return (
     <>
-      <Card title="NetBird" icon={<Waypoints size={16} />}
-        act={nb && <><Badge t={nb.management ? 'ok' : 'bad'}>Management</Badge><Badge t={nb.signal ? 'ok' : 'bad'}>Signal</Badge><span className="mono">{nb.ip}</span></>} flush>
-        <SrcError src={full.sources.netbird} label="NetBird" />
+      <Card title={full.setup?.home ? 'Tailscale' : 'NetBird'} icon={<Waypoints size={16} />}
+        act={nb && <><Badge t={nb.management ? 'ok' : 'bad'}>{full.setup?.home ? nb.management ? 'Aktiv' : 'Inaktiv' : 'Management'}</Badge>{!full.setup?.home && <Badge t={nb.signal ? 'ok' : 'bad'}>Signal</Badge>}<span className="mono">{nb.ip}</span></>} flush>
+        <SrcError src={full.sources.netbird} label={full.setup?.home ? 'Tailscale' : 'NetBird'} />
+        {nb?.health?.map((h) => <div className="banner warn" key={h}>{h}</div>)}
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Peer</th><th>IP</th><th>Status</th><th>Verbindung</th><th className="r">Latenz</th><th className="r">Empfangen</th><th className="r">Gesendet</th><th className="r">Letzter Handshake</th></tr></thead>
@@ -91,9 +93,9 @@ export default function Vpn({ full }: { full: Full }) {
                 <tr key={p.fqdn} style={{ cursor: 'default' }} className={p.status === 'Connected' ? '' : 'off'}>
                   <td><div className="row gap6"><Dot t={p.status === 'Connected' ? 'ok' : 'off'} /><b>{p.name}</b></div></td>
                   <td className="mono">{p.ip}</td>
-                  <td>{p.status === 'Connected' ? 'verbunden' : p.status === 'Connecting' ? 'nicht erreichbar' : p.status}</td>
-                  <td>{p.status === 'Connected' ? <Badge t={p.type === 'P2P' ? 'ok' : 'warn'}>{p.type === 'P2P' ? 'direkt (P2P)' : 'über Relay'}</Badge> : '–'}</td>
-                  <td className="r num">{p.status === 'Connected' && p.latency_ms ? p.latency_ms + ' ms' : '–'}</td>
+                  <td>{p.status === 'Connected' ? 'verbunden' : 'offline'}</td>
+                  <td>{p.status === 'Connected' ? <Badge t={p.type === 'P2P' || p.type === 'Direkt' ? 'ok' : 'warn'}>{full.setup?.home ? p.type : p.type === 'P2P' ? 'direkt (P2P)' : 'über Relay'}</Badge> : '–'}</td>
+                  <td className="r num">{p.status === 'Connected' && p.latency_ms ? ms(p.latency_ms) : '–'}</td>
                   <td className="r num">{p.rx ? bytes(p.rx) : '–'}</td>
                   <td className="r num">{p.tx ? bytes(p.tx) : '–'}</td>
                   <td className="r num dim">{p.handshake ? ago(Date.parse(p.handshake) / 1000) : '–'}</td>
@@ -104,6 +106,14 @@ export default function Vpn({ full }: { full: Full }) {
         </div>
       </Card>
       <VpsWireGuard full={full} />
+      {full.unraid_wg && <Card title="Unraid · WireGuard-Container" icon={<Waypoints size={16} />} flush>
+        <div className="tbl-wrap"><table className="tbl">
+          <thead><tr><th>Container</th><th>Adresse</th><th>Zustand</th><th>Letzter Handshake</th></tr></thead>
+          <tbody>{full.unraid_wg.tunnels.map((t) => <tr key={t.name}><td><b>{t.name}</b></td><td className="mono">{t.ips.join(', ') || '–'}</td><td>{t.state}</td>
+            <td>{t.handshakes.map((h) => h.at ? h.iface + ' · ' + ago(h.at) : 'Noch kein Handshake').join(' / ') || '–'}</td></tr>)}</tbody>
+        </table></div>
+        {!!full.unraid_wg.watchdog.length && <details className="watchdog"><summary>tunnel-check · letzte Meldungen</summary><pre className="console">{full.unraid_wg.watchdog.join('\n')}</pre></details>}
+      </Card>}
       {wgIfs.map((i) => {
         const peers = wg.filter((r) => r.type === 'peer' && r.if === i.if)
         return (

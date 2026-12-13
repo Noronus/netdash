@@ -4,7 +4,7 @@ import { Full, Iface, VpsIf } from '../api'
 import { go } from '../App'
 import { AreaChart } from '../components/charts'
 import { Badge, Card, Rate } from '../components/ui'
-import { bytes, rate } from '../format'
+import { bytes, rate, ms, pctText, todaySince } from '../format'
 
 type Hist = Record<string, [number, number, number][]>
 
@@ -28,11 +28,12 @@ export default function Networks({ full, ifHist }: { full: Full; ifHist: Hist })
           const h = ifHist[i.device] || []
           return (
             <Card key={i.device} className={wans.length > 1 ? 'c6' : 'c12'} title={`${i.descr} · Internet`} icon={<Globe size={16} />}
-              act={<span className="mono">{i.device}{i.addr4 ? ' · ' + i.addr4 : ''}</span>}>
+              act={<Badge t={i.status === 'up' ? 'ok' : 'bad'}>{i.status === 'up' ? 'Online' : 'Offline'}</Badge>}>
+              <div className="dim mono net-address">{[i.netif, i.addr4, i.addr6].filter(Boolean).join(' · ')}</div>
               <div className="row wrap" style={{ gap: 28, marginBottom: 10 }}>
                 <div className="kpi"><span className="dim">Download</span><b className="num" style={{ color: 'var(--down)', fontSize: 20 }}>{rate(i.rx)}</b></div>
                 <div className="kpi"><span className="dim">Upload</span><b className="num" style={{ color: 'var(--up)', fontSize: 20 }}>{rate(i.tx)}</b></div>
-                <div className="kpi"><span className="dim">Heute</span><b className="num">↓ {bytes(i.today_rx)} · ↑ {bytes(i.today_tx)}</b></div>
+                <div className="kpi"><span className="dim">Heute{todaySince(full.traffic_since) ? ` (${todaySince(full.traffic_since)})` : ''}</span><b className="num">↓ {bytes(i.today_rx)} · ↑ {bytes(i.today_tx)}</b></div>
                 <div className="kpi"><span className="dim">Monat</span><b className="num">↓ {bytes(i.month_rx)} · ↑ {bytes(i.month_tx)}</b></div>
                 <div className="kpi"><span className="dim">Medium</span><span>{i.media || '–'}</span></div>
               </div>
@@ -57,7 +58,7 @@ export default function Networks({ full, ifHist }: { full: Full; ifHist: Hist })
               <span>heute ↓ {bytes(p.today_tx)} · ↑ {bytes(p.today_rx)}</span>
               <span>Monat {bytes(p.month_rx + p.month_tx)}</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 12 }}>
               {members.map((i) => <NetCard key={i.device} i={i} h={ifHist[i.device] || []} n={count(i)} />)}
             </div>
           </Card>
@@ -79,7 +80,7 @@ export default function Networks({ full, ifHist }: { full: Full; ifHist: Hist })
                 <tr key={g.name} style={{ cursor: 'default' }}>
                   <td><b>{g.name}</b></td><td className="mono">{g.address}</td>
                   <td><Badge t={g.status_translated === 'Online' ? 'ok' : 'bad'}>{g.status_translated}</Badge></td>
-                  <td className="r num">{g.delay}</td><td className="r num">{g.stddev}</td><td className="r num">{g.loss}</td>
+                  <td className="r num">{g.delay ? ms(g.delay) : '–'}</td><td className="r num">{g.stddev ? ms(g.stddev) : '–'}</td><td className="r num">{pctText(g.loss)}</td>
                 </tr>
               ))}
             </tbody>
@@ -107,9 +108,9 @@ export default function Networks({ full, ifHist }: { full: Full; ifHist: Hist })
 }
 
 export function vpnPeers(full: Full, i: Iface): { up: number; total: number; label: string } {
-  if (i.device.startsWith('wt')) {
+  if (i.device.startsWith('wt') || i.ifname.startsWith('tailscale')) {
     const p = full.netbird?.peers || []
-    return { up: p.filter((x) => x.status === 'Connected').length, total: p.length, label: 'NetBird' }
+    return { up: p.filter((x) => x.status === 'Connected').length, total: p.length, label: full.setup?.home ? 'Tailscale' : 'NetBird' }
   }
   const peers = (full.wireguard || []).filter((r) => r.type === 'peer' && r.if === i.device)
   return { up: peers.filter((p) => p['latest-handshake-age'] != null && p['latest-handshake-age'] < 300).length, total: peers.length, label: 'WireGuard' }

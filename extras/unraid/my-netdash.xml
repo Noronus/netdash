@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>netdash</Name>
+  <Repository>netdash-home:1.2.1</Repository>
+  <Registry/>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project/>
+  <Overview>netdash für OpenWrt, Unraid und AdGuard Home.</Overview>
+  <WebUI>https://192.168.1.10:8098/</WebUI>
+  <ExtraParams>--restart=unless-stopped --publish=192.168.1.10:8098:8098</ExtraParams>
+  <Config Name="Konfiguration" Target="/config" Default="/mnt/user/appdata/netdash" Mode="rw" Description="Einstellungen, Datenbank und TLS" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/netdash</Config>
+  <Config Name="AdGuard-Abfrageprotokoll" Target="/adguard/data" Default="/mnt/user/appdata/adguard/work/data" Mode="ro" Description="Inkrementeller Direktzugriff auf querylog.json" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/adguard/work/data</Config>
+  <Config Name="AdGuard-Konfiguration" Target="/adguard/conf" Default="/mnt/user/appdata/adguard/conf" Mode="ro" Description="Upstream, Cache und Client-Regeln" Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/adguard/conf</Config>
+  <Config Name="dnscrypt-proxy" Target="/dnscrypt" Default="/mnt/user/appdata/dnscrypt" Mode="ro" Description="dnscrypt-proxy.toml für Resolver und Relay-Routen" Type="Path" Display="advanced" Required="false" Mask="false">/mnt/user/appdata/dnscrypt</Config>
+  <Config Name="Schreibmodus" Target="NETDASH_WRITE" Default="0" Mode="" Description="0 = lesend. 1 aktiviert Änderungen in netdash." Type="Variable" Display="advanced" Required="true" Mask="false">0</Config>
+</Container>

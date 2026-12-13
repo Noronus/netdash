@@ -4,7 +4,7 @@ import { Device, Full } from '../api'
 import { go } from '../App'
 import { Card, DevIcon, Rate, Seg, Signal } from '../components/ui'
 import AttachCell from '../components/Attach'
-import { ago, bytes, num, radio, since } from '../format'
+import { ago, bytes, num, radio, since, todaySince } from '../format'
 
 type Col = 'name' | 'ip' | 'network' | 'down' | 'up' | 'today' | 'month' | 'dns' | 'since'
 
@@ -97,7 +97,7 @@ export default function Devices({ full, q }: { full: Full; q?: string }) {
                 <th>Anschluss</th>
                 {th('down', 'Download', true)}
                 {th('up', 'Upload', true)}
-                {th('today', 'Heute', true)}
+                {th('today', todaySince(full.traffic_since) ? 'Heute (' + todaySince(full.traffic_since) + ')' : 'Heute', true)}
                 {th('month', 'Monat', true)}
                 {th('dns', 'DNS 24 Std', true)}
                 {th('since', 'Verbunden seit', true)}

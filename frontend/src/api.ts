@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { DnsFlowData, DnsKind } from './components/dns-model'
 
 export type Wifi = {
   essid?: string; ap?: string | null; ap_mac?: string; radio?: string; channel?: number; signal?: number; rssi?: number
@@ -21,6 +22,11 @@ export type Device = {
   place?: { kind: 'switch' | 'via' | 'firewall'; port?: string; via_mac?: string; iface?: string } | null
   wan_side?: boolean
   blocked?: boolean
+  containers?: string[]
+  dns_path?: 'relay' | 'nextdns' | 'fallback' | 'direct' | null
+  dns_bypass?: 'private_relay' | null
+  dns_unfiltered?: boolean
+  dns_upstreams?: string[]
 }
 
 export type Attach = {
@@ -53,18 +59,19 @@ export type Full = {
     model: string; cores: number; os: string; cpu: number | null; cpu_hist: [number, number][]; load: number[]
     boot: number; uptime: number; mem_total: number; mem_used: number; arc: number
     temps: { sensor: string; c: number }[]; disk_total: number; disk_used: number; pf_states: number
+    sqm?: { interface?: string; enabled?: string; qdisc?: string; script?: string; download?: string; upload?: string }
   }
   gateways?: { name: string; address: string; status: string; status_translated: string; loss: string; delay: string; stddev: string; monitor: string }[]
   services?: { id: string; name: string; description: string; running: number; locked: number }[]
   wireguard?: any[]
-  netbird?: { ip?: string; fqdn?: string; management?: boolean; signal?: boolean; version?: string; peers: NbPeer[] }
+  netbird?: { ip?: string; fqdn?: string; management?: boolean; signal?: boolean; version?: string; peers: NbPeer[]; health?: string[] }
   gatus?: GatusEp[]
   unraid?: {
     hostname: string; boot: string; cpu_model: string; threads: number; cpu: number; ip?: string; zfs?: boolean
     mem: { total: number; used: number; available: number; percentTotal: number; swapTotal: number; swapUsed: number }
     array_state: string
-    pools: { name: string; size: number; temp: number | null; status?: string; fs_size: number | null; fs_used: number | null }[]
-    containers: { name: string; state: string; status: string; auto: boolean; image: string }[]
+    pools: { name: string; size: number; temp: number | null; status?: string; fs_size: number | null; fs_used: number | null; percent?: number }[]
+    containers: { name: string; state: string; status: string; auto: boolean; image: string; ips?: string[]; network_owner?: string }[]
   }
   unifi_devices?: any[] | null
   adguard?: {
@@ -76,7 +83,9 @@ export type Full = {
   switch?: SwitchInfo | null
   own_ips?: string[]
   vps_ifaces?: VpsIf[]
-  setup?: { opnsense_api: boolean }
+  traffic_since?: number | null
+  public_ip?: { ipv4?: string | null; ipv6_prefix?: string | null } | null
+  setup?: { opnsense_api: boolean; home?: boolean; read_only?: boolean; npm_write?: boolean; kuma_write?: boolean }
   vps?: any
   wlans?: { id: string; name: string; enabled: boolean; hidden: boolean; security: string; wpa: string; bands: string[]; guest: boolean; has_pass: boolean }[] | null
   wifi_blocked?: string[] | null
@@ -84,6 +93,11 @@ export type Full = {
   devices: Device[]
   pf_states?: number
   updates?: UpdateItem[] | null
+  dns_flow?: DnsFlowData
+  modem?: { ip: string; reachable: boolean; ms: number | null }
+  wifi?: { name: string; band: string; ssid: string; channel: number; width?: string; clients: number; noise?: number }[]
+  unraid_wg?: { tunnels: { name: string; ips: string[]; state: string; handshakes: { iface: string; at: number }[] }[]; watchdog: string[] }
+  diag_tools?: { tcpdump?: boolean }
 }
 
 /** firmware / software update state of one infrastructure part (backend/updates.py); update null = unknown */
@@ -93,7 +107,7 @@ export type UpdateItem = {
 }
 
 export type NbPeer = { name: string; fqdn: string; ip: string; status: string; type: string; latency_ms: number; rx: number; tx: number; handshake?: string | null; since?: string }
-export type GatusEp = { key: string; name: string; group: string; ok: boolean | null; uptime: number | null; ms: number | null; hist: boolean[]; t?: string; errors?: string[] }
+export type GatusEp = { key: string; name: string; group: string; ok: boolean | null; uptime: number | null; ms: number | null; hist: boolean[]; t?: string; errors?: string[]; state?: string }
 
 export type Detail = {
   device: Device
@@ -103,7 +117,7 @@ export type Detail = {
   dns: {
     top: [string, number][]; top_blocked: [string, number][]
     hours: { hour: number; q: number; b: number }[]
-    recent: { t: number; domain: string; type: string; blocked: boolean; ip: string }[]
+    recent: { t: number; domain: string; type: string; blocked: boolean; ip: string; kind?: DnsKind; ms?: number }[]
   }
   unifi?: any
 }
@@ -150,7 +164,8 @@ export async function api<T = any>(path: string, opts: RequestInit = {}): Promis
 let es: EventSource | null = null
 const HIST_MAX = 450
 
-function onFast(f: { t: number; dev: Record<string, [number, number]>; if: Record<string, [number, number]>; cpu: number | null; sw?: Record<string, [boolean, number | null]> }) {
+function onFast(f: { t: number; dev: Record<string, [number, number]>; if: Record<string, [number, number]>; cpu: number | null; sw?: Record<string, [boolean, number | null]>;
+  dns_live?: Pick<DnsFlowData, 'recent' | 'qps' | 'rev' | 'win'> }) {
   const full = store.full
   if (!full) return
   const devices = full.devices.map((d) => {
@@ -172,7 +187,11 @@ function onFast(f: { t: number; dev: Record<string, [number, number]>; if: Recor
   if (sw && f.sw && sw.ports.some((p) => f.sw![p.name] && (f.sw![p.name][0] !== p.up || f.sw![p.name][1] !== p.speed))) {
     sw = { ...sw, ports: sw.ports.map((p) => (f.sw![p.name] ? { ...p, up: f.sw![p.name][0], speed: f.sw![p.name][1] } : p)) }
   }
-  set({ full: { ...full, devices, interfaces, switch: sw, system: full.system ? { ...full.system, cpu: f.cpu } : full.system }, ifHist, cpuHist })
+  const flow = full.dns_flow
+  const live = f.dns_live
+  const dns_flow = flow && live && live.rev >= flow.rev
+    ? { ...flow, qps: live.qps, rev: live.rev, win: live.win || flow.win, recent: live.rev === flow.rev ? flow.recent : live.recent } : flow
+  set({ full: { ...full, dns_flow, devices, interfaces, switch: sw, system: full.system ? { ...full.system, cpu: f.cpu } : full.system }, ifHist, cpuHist })
 }
 
 export async function start() {

@@ -63,7 +63,7 @@ def public(sources):
             v = cur.get(k, default if kind == "text" else "")
             fields.append({"key": k, "label": label, "kind": kind,
                            "value": v if kind == "text" else "", "set": bool(cur.get(k)) if kind == "secret" else None})
-        src = sources.get(name if name != "opnsense" else "services") or {}
+        src = sources.get({"opnsense": "services", "openwrt": "interfaces"}.get(name, name)) or {}
         out.append({"name": name, "label": sc["label"], "desc": sc["desc"], "core": sc.get("core", False),
                     "enabled": cur.get("enabled", True), "configured": bool(cur) or not sc["fields"],
                     "fields": fields, "status": src})

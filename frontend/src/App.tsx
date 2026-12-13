@@ -10,6 +10,7 @@ import Devices from './pages/Devices'
 import DeviceDrawer from './pages/DeviceDrawer'
 import Networks from './pages/Networks'
 import WifiPage from './pages/Wifi'
+import OpenWrtWifi from './components/OpenWrtWifi'
 import Vpn from './pages/Vpn'
 import Services from './pages/Services'
 import Servers from './pages/Servers'
@@ -21,6 +22,8 @@ import Topology from './pages/Topology'
 import Forwards from './pages/Forwards'
 import VpsFirewall from './pages/VpsFirewall'
 import Diag from './pages/Diag'
+import ChangeConfirm from './components/ChangeConfirm'
+import { useAppearance } from './theme'
 
 export type Route = { page: string; arg?: string; q?: string; d?: string }
 
@@ -68,14 +71,23 @@ const NAV: [string, string, React.ComponentType<any>][] = [
 
 const MNAV = 4 // pages directly in the phone bottom bar, the rest is under "Mehr"
 
+/** seconds clock for the Kontur status strip; ticks on its own so the page does not re-render */
+function Clock() {
+  const [t, setT] = useState(() => new Date())
+  useEffect(() => { const id = window.setInterval(() => setT(new Date()), 1000); return () => clearInterval(id) }, [])
+  return <span className="num">{t.toLocaleTimeString('de-DE')}</span>
+}
+
 export function wanRates(full?: Full) {
   let rx = 0, tx = 0
-  for (const i of full?.interfaces || []) if (i.wan) { rx += i.rx; tx += i.tx }
+  const seen = new Set<string>()
+  for (const i of full?.interfaces || []) if (i.wan && !seen.has(i.netif)) { rx += i.rx; tx += i.tx; seen.add(i.netif) }
   return { rx, tx }
 }
 
 export default function App() {
   const s = useStore()
+  const look = useAppearance()
   const [route, setRoute] = useState<Route>(parseHash())
   const [q, setQ] = useState('')
   const [more, setMore] = useState(false)
@@ -100,11 +112,11 @@ export default function App() {
   switch (page) {
     case 'devices': body = <Devices full={full} q={route.q} />; break
     case 'networks': body = <Networks full={full} ifHist={s.ifHist} />; break
-    case 'wifi': body = <WifiPage full={full} />; break
+    case 'wifi': body = full.setup?.home ? <OpenWrtWifi full={full} /> : <WifiPage full={full} />; break
     case 'vpn': body = <Vpn full={full} />; break
     case 'services': body = <Services full={full} />; break
     case 'servers': body = <Servers full={full} cpuHist={s.cpuHist} />; break
-    case 'dns': body = <Dns full={full} />; break
+    case 'dns': body = <Dns full={full} section={route.arg} />; break
     case 'proxy': body = <Proxy full={full} />; break
     case 'settings': body = <Settings />; break
     case 'firewall': body = <Firewall full={full} />; break
@@ -121,7 +133,7 @@ export default function App() {
       <aside className="side">
         <div className="brand">
           <span className="brand-mark"><Globe size={17} strokeWidth={2.2} /></span>
-          <span className="txt">Netzwerk<small>OPNsense · {full.system?.model?.split(' ')[1] || ''}</small></span>
+          <span className="txt">Netzwerk<small>{full.setup?.home ? 'OpenWrt · Unraid' : 'OPNsense · ' + (full.system?.model?.split(' ')[1] || '')}</small></span>
         </div>
         {NAV.map(([id, label, Ic]) => (
           <button key={id} className={'nav-item' + (page === id ? ' active' : '')} onClick={() => go(id)} title={label}>
@@ -137,9 +149,11 @@ export default function App() {
         </div>
       </aside>
       <div className="main">
-        <header className="top">
+        <header className={'top' + (page === 'overview' ? ' top-overview' : '')}>
+          {look.theme === 'kontur' && <span className="wm-brand">netdash</span>}
           <h1>{title}</h1>
           <div className="spacer" />
+          {full.setup?.read_only && <span className="badge app-readonly">Lesemodus</span>}
           <form className="search" onSubmit={(e) => { e.preventDefault(); go('devices', undefined, q) }}>
             <Search size={15} />
             <input placeholder="Gerät, IP oder MAC suchen" value={q} onChange={(e) => { setQ(e.target.value); if (page === 'devices') go('devices', undefined, e.target.value) }} />
@@ -148,13 +162,20 @@ export default function App() {
             <span className="d">↓ {rate(wan.rx)}</span>
             <span className="u">↑ {rate(wan.tx)}</span>
           </div>
+          {look.theme === 'kontur' && (
+            <div className="wm-tail">
+              <span>{s.user}</span>
+              <span className={s.connected ? 'ok' : 'warn'}>{s.connected ? 'live' : 'getrennt'}</span>
+              <Clock />
+            </div>
+          )}
         </header>
         <main className="content">
+          {full.setup?.home && !full.setup.read_only && page !== 'firewall' && <ChangeConfirm />}
           {full.setup && !full.setup.opnsense_api && page !== 'settings' && (
             <div className="src-err" style={{ cursor: 'pointer' }} onClick={() => go('settings')}>
-              Erster Schritt: OPNsense-API-Zugang einrichten. In der OPNsense unter System → Zugang → Benutzer einen API-Schlüssel
-              anlegen (Benutzer mit vollen Rechten) und unter Einstellungen → Integrationen → OPNsense-API eintragen. Ohne ihn fehlen
-              Dienste, Gateways, Firewall-Regeln und der Reverse Proxy.
+              {full.setup.home ? 'SSH-Zugang zum Router unter Einstellungen → Integrationen → OpenWrt eintragen.'
+                : 'OPNsense-API-Zugang unter Einstellungen → Integrationen einrichten.'}
             </div>
           )}
           {body}

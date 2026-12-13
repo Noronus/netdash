@@ -40,6 +40,7 @@ systemctl daemon-reload && systemctl enable netdash-vps.service   # restores the
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `wan_ip` | source address of the default route | public address the forwards listen on |
+| `wan_ipv6` | source address of the IPv6 default route | public IPv6 address for forwards with an IPv6 target |
 | `dir` | `/etc/netdash-vps` | where `forwards.json` lives |
 | `home_nets` | private ranges | allowed targets for port forwards |
 | `wg_net` | `10.99.0.0/24` | new WireGuard tunnels get the next free /30 from here |

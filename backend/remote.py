@@ -405,7 +405,20 @@ class AdGuard:
             "top_blocked": [list(d.items())[0] for d in st.get("top_blocked_domains", [])[:10]],
             "top_clients": [list(d.items())[0] for d in st.get("top_clients", [])[:10]],
             "clients": [{"name": c.get("name"), "ids": c.get("ids", [])} for c in (clients.get("clients") or [])],
+            "upstreams": self.upstream_stats(st),
         })
+
+    @staticmethod
+    def upstream_stats(st):
+        avg = {}
+        for row in st.get("top_upstreams_avg_time") or []:
+            for name, sec in row.items():
+                avg[name] = round(float(sec or 0) * 1000, 1)
+        out = []
+        for row in st.get("top_upstreams_responses") or []:
+            for name, count in row.items():
+                out.append({"name": name, "count": count, "ms": avg.get(name)})
+        return out
 
 
 class Gatus:
@@ -671,7 +684,10 @@ class Unraid:
                            capture_output=True, text=True, timeout=25)
         if "---" not in p.stdout:
             raise RuntimeError((p.stderr or "keine Antwort von Unraid").strip()[:200])
-        head, _, body = p.stdout.partition("---")
+        return self.parse_zfs(p.stdout)
+
+    def parse_zfs(self, raw):
+        head, _, body = raw.partition("---")
         pools = {}
         for ln in head.strip().splitlines():
             n, size, alloc, free, frag, cap, health = ln.split("\t")

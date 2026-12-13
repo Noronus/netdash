@@ -27,13 +27,22 @@ export default function VpsFirewall({ full }: { full: Full }) {
 
   if (!v) return <Card title="Firewall-VPS"><SrcError src={full.sources.vps} label="VPS" /></Card>
   if (!fw) return (
-    <Card title="Firewall-VPS" icon={<ShieldHalf size={16} />}>
-      <div className="err">{v.fw_error || 'Der Helfer auf dem VPS kennt die Firewall noch nicht (netdash-vps aktualisieren, siehe extras/vps).'}</div>
-    </Card>
+    <>
+      <Card title="VPS · Aktive Filterregeln" icon={<ShieldHalf size={16} />}>
+        <p className="dim">{v.fw_error || 'Der Helfer auf dem VPS unterstützt die Firewall-Verwaltung noch nicht.'}</p>
+        {!!v.runtime_filter?.length && <pre className="console" style={{ minHeight: 0 }}>{v.runtime_filter.join('\n')}</pre>}
+      </Card>
+      <Card title="Lauschende Dienste" flush>
+        <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Protokoll</th><th>Bind-Adresse</th><th>Port</th></tr></thead>
+          <tbody>{(v.listeners || []).map((l: { proto: string; addr: string; port: number }, i: number) => <tr key={i}><td>{l.proto}</td><td className="mono">{l.addr}</td><td>{l.port}</td></tr>)}</tbody>
+        </table></div>
+      </Card>
+    </>
   )
   const cfg = fw.config
 
   async function push(next: Cfg, msg: string) {
+    if (full.setup?.read_only) { setErr('Lesemodus'); return }
     setBusy(true); setErr('')
     try {
       await api('/api/vps/firewall', { method: 'POST', body: JSON.stringify({ config: next }) })

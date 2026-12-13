@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, ArrowLeftRight, Eye, EyeOff, Pause, Play, Pencil, P
 import { api, Full } from '../api'
 import { Badge, Card, Dot, Seg } from '../components/ui'
 import { bytes, num } from '../format'
+import OpenWrtSections from '../components/OpenWrtSections'
+import type { ChangeStatus } from '../components/ChangeConfirm'
 
 type Rule = {
   uuid: string; enabled: boolean; auto: boolean; sequence: number; action: string; quick: boolean
@@ -10,8 +12,9 @@ type Rule = {
   source: string; source_not: boolean; source_port: string; destination: string; destination_not: boolean
   destination_port: string; log: boolean; description: string; categories: string; gateway: string
   packets?: number; bytes?: number; states?: number
+  dest_zone?: string
 }
-type Txn = { status: 'clean' | 'dirty' | 'applied'; pending: number; can_undo: boolean; remaining: number | null; history: { t: number; what: string; n: number; errors?: string[] }[] }
+type Txn = ChangeStatus
 type Opt = { value: string; label: string; type?: string }
 type Options = { interfaces: Opt[]; networks: Opt[]; choices: Record<string, Opt[]> }
 type LogE = { seq: number; t: number; if: string; action: string; dir: string; proto: string; src: string; dst: string; sport?: string; dport?: string; rule: string; flags?: string }
@@ -35,7 +38,9 @@ function useNames(full: Full, opts: Options | null) {
 }
 
 export default function Firewall({ full }: { full: Full }) {
-  const [tab, setTab] = useState<'rules' | 'live'>('rules')
+  const [tab, setTab] = useState<'rules' | 'live' | 'zone' | 'redirect'>('rules')
+  const home = full.setup?.home
+  const readOnly = full.setup?.read_only
   const [rules, setRules] = useState<Rule[] | null>(null)
   const [txn, setTxn] = useState<Txn | null>(null)
   const [opts, setOpts] = useState<Options | null>(null)
@@ -67,22 +72,22 @@ export default function Firewall({ full }: { full: Full }) {
 
   return (
     <>
-      <div className="grid">
+      <div className="grid firewall-kpis">
         <Card className="c3" title="Eigene Regeln" icon={<Shield size={16} />}><div className="kpi"><div className="v">{user.filter((r) => r.enabled).length}<small>/ {user.length} aktiv</small></div><div className="s">{(rules || []).length - user.length} System-Regeln</div></div></Card>
         <Card className="c3" title="Erlaubt (5 Min)"><div className="kpi"><div className="v" style={{ color: 'var(--ok)' }}>{stats ? num(stats.pass) : '–'}</div><div className="s">protokollierte Verbindungen</div></div></Card>
         <Card className="c3" title="Blockiert (5 Min)" icon={<ShieldAlert size={16} />}><div className="kpi"><div className="v" style={{ color: 'var(--bad)' }}>{stats ? num(stats.block) : '–'}</div><div className="s">{stats?.top_src?.[0] ? 'meist von ' + names.host(stats.top_src[0][0]) : ''}</div></div></Card>
         <Card className="c3" title="Firewall-States"><div className="kpi"><div className="v">{num(full.system?.pf_states)}</div><div className="s">aktive Verbindungen</div></div></Card>
       </div>
 
-      <TxnBar txn={txn} setTxn={setTxn} onDone={(m) => { setToast(m); load() }} />
+      <TxnBar txn={txn} manual={home} setTxn={setTxn} onDone={(m) => { setToast(m); load(); api<Options>('/api/firewall/options').then(setOpts).catch(() => {}) }} />
       {err && <div className="err">{err}</div>}
 
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <Seg value={tab} onChange={setTab} options={[['rules', 'Regeln'], ['live', 'Live-Ansicht']]} />
+      <div className="row wrap" style={{ justifyContent: 'space-between' }}>
+        <Seg value={tab} onChange={setTab} options={home ? [['rules', 'Regeln'], ['zone', 'Zonen'], ['redirect', 'NAT'], ['live', 'Live-Ansicht']] : [['rules', 'Regeln'], ['live', 'Live-Ansicht']]} />
         {tab === 'rules' && (
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn sm ghost" onClick={() => setShowAuto(!showAuto)}>{showAuto ? <EyeOff size={13} /> : <Eye size={13} />}System-Regeln</button>
-            <button className="btn sm primary" onClick={() => setEdit('new')}><Plus size={14} />Neue Regel</button>
+            {!home && <button className="btn sm ghost" onClick={() => setShowAuto(!showAuto)}>{showAuto ? <EyeOff size={13} /> : <Eye size={13} />}System-Regeln</button>}
+            {!readOnly && <button className="btn sm primary" onClick={() => setEdit('new')}><Plus size={14} />Neue Regel</button>}
           </div>
         )}
       </div>
@@ -91,7 +96,7 @@ export default function Firewall({ full }: { full: Full }) {
         <>
           {[...groups.entries()].map(([g, rs]) => (
             <Card key={g} title={g} icon={<ArrowLeftRight size={16} />} flush act={<span>{rs.length} Regeln</span>}>
-              <RuleTable rules={rs} names={names} onEdit={setEdit}
+              <RuleTable rules={rs} names={names} readOnly={readOnly} onEdit={setEdit}
                 onToggle={(r) => act('rule/toggle', { uuid: r.uuid, enabled: !r.enabled })}
                 onMove={(r, dir) => {
                   const i = order.findIndex((x) => x.uuid === r.uuid)
@@ -107,7 +112,8 @@ export default function Firewall({ full }: { full: Full }) {
           )}
           {!rules && !err && <div className="empty">Lade Regeln …</div>}
         </>
-      ) : <Live full={full} names={names} onStats={setStats} />}
+      ) : tab === 'live' ? <Live full={full} names={names} onStats={setStats} />
+        : <OpenWrtSections key={tab + ':' + txn?.status} kind={tab} readOnly={readOnly} onChange={setTxn} />}
       {tab === 'rules' && <StatsPoller onStats={setStats} />}
 
       {edit && opts && <RuleEditor rule={edit === 'new' ? null : edit} opts={opts} full={full} onClose={() => setEdit(null)}
@@ -133,7 +139,7 @@ function StatsPoller({ onStats }: { onStats: (s: any) => void }) {
   return null
 }
 
-function TxnBar({ txn, setTxn, onDone }: { txn: Txn | null; setTxn: (t: Txn) => void; onDone: (m: string) => void }) {
+function TxnBar({ txn, manual, setTxn, onDone }: { txn: Txn | null; manual?: boolean; setTxn: (t: Txn) => void; onDone: (m: string) => void }) {
   const okPolls = useRef(0)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -144,7 +150,7 @@ function TxnBar({ txn, setTxn, onDone }: { txn: Txn | null; setTxn: (t: Txn) => 
         setTxn(s)
         if (s.status !== 'applied') return
         okPolls.current += 1
-        if (okPolls.current >= 3) {
+        if (!manual && okPolls.current >= 3) {
           const r = await api<{ txn: Txn }>('/api/firewall/confirm', { method: 'POST', body: '{}' })
           setTxn(r.txn); onDone('Regeln aktiv und bestätigt.')
         }
@@ -172,6 +178,7 @@ function TxnBar({ txn, setTxn, onDone }: { txn: Txn | null; setTxn: (t: Txn) => 
       <b>Neue Regeln aktiv, prüfe Verbindung …</b>
       <span className="dim grow">Ohne Rückmeldung wird in {txn.remaining ?? '–'} s automatisch zurückgenommen.</span>
       <button className="btn sm" disabled={busy} onClick={() => post('revert', 'Zurückgenommen.')}><RotateCcw size={13} />Zurücknehmen</button>
+      {manual && <button className="btn sm primary" disabled={busy} onClick={() => post('confirm', 'Änderung bestätigt.')}>Bestätigen</button>}
     </div>
   )
   if (txn.can_undo || (last && Date.now() / 1000 - last.t < 300)) return (
@@ -268,10 +275,10 @@ function RuleEditor({ rule, opts, full, onClose, onSave, onDelete }: {
     enabled: rule.enabled, action: rule.action, quick: rule.quick, interface: rule.interface, direction: rule.direction,
     ipprotocol: rule.ipprotocol, protocol: rule.protocol, source_net: rule.source || 'any', source_not: rule.source_not,
     source_port: rule.source_port, destination_net: rule.destination || 'any', destination_not: rule.destination_not,
-    destination_port: rule.destination_port, log: rule.log, description: rule.description,
+    destination_port: rule.destination_port, log: rule.log, description: rule.description, dest_zone: rule.dest_zone || '',
   } : {
     enabled: true, action: 'pass', quick: true, interface: '', direction: 'in', ipprotocol: 'inet', protocol: 'any',
-    source_net: 'any', source_not: false, source_port: '', destination_net: 'any', destination_not: false, destination_port: '', log: false, description: '',
+    source_net: 'any', source_not: false, source_port: '', destination_net: 'any', destination_not: false, destination_port: '', log: false, description: '', dest_zone: '',
   })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -301,14 +308,21 @@ function RuleEditor({ rule, opts, full, onClose, onSave, onDelete }: {
             <label>Aktion
               <div className="seg">{(ch.action || []).map((o) => <button key={o.value} type="button" className={r.action === o.value ? 'on' : ''} onClick={() => up({ action: o.value })}>{ACTION[o.value]?.[1] || o.label}</button>)}</div>
             </label>
-            <label>Schnittstellen (leer = alle / floating)
+            {full.setup?.home ? <div className="row wrap gap6">
+              <label className="grow">Quellzone<select className="input" value={r.interface} onChange={(e) => up({ interface: e.target.value })}>
+                <option value="">Router-Ausgang</option><option value="*">Alle Zonen</option>{opts.interfaces.map((i) => <option key={i.value}>{i.value}</option>)}
+              </select></label>
+              <label className="grow">Zielzone<select className="input" value={r.dest_zone} onChange={(e) => up({ dest_zone: e.target.value })}>
+                <option value="">Router-Eingang</option><option value="*">Alle Zonen</option>{opts.interfaces.map((i) => <option key={i.value}>{i.value}</option>)}
+              </select></label>
+            </div> : <label>Schnittstellen (leer = alle / floating)
               <div className="row wrap" style={{ gap: 6 }}>
                 {opts.interfaces.filter((i) => i.type !== 'floating').map((i) => (
                   <button key={i.value} type="button" className={'btn sm' + (ifs.includes(i.value) ? ' primary' : '')}
                     onClick={() => up({ interface: (ifs.includes(i.value) ? ifs.filter((x) => x !== i.value) : [...ifs, i.value]).join(',') })}>{i.label}</button>
                 ))}
               </div>
-            </label>
+            </label>}
             <div className="row" style={{ gap: 10 }}>
               <label className="grow">Richtung<select className="input" value={r.direction} onChange={(e) => up({ direction: e.target.value })}>{(ch.direction || []).map((o) => <option key={o.value} value={o.value}>{o.value === 'in' ? 'rein (in)' : o.value === 'out' ? 'raus (out)' : 'beide'}</option>)}</select></label>
               <label className="grow">IP-Version<select className="input" value={r.ipprotocol} onChange={(e) => up({ ipprotocol: e.target.value })}>{(ch.ipprotocol || []).map((o) => <option key={o.value} value={o.value}>{o.value === 'inet' ? 'IPv4' : o.value === 'inet6' ? 'IPv6' : 'IPv4 + IPv6'}</option>)}</select></label>
@@ -336,7 +350,7 @@ function RuleEditor({ rule, opts, full, onClose, onSave, onDelete }: {
             {rule && !confirmDel && <button className="btn" style={{ color: 'var(--bad)' }} onClick={() => setConfirmDel(true)}><Trash2 size={14} />Löschen</button>}
             {rule && confirmDel && <button className="btn" style={{ background: 'var(--bad)', color: '#fff', borderColor: 'var(--bad)' }} disabled={busy} onClick={() => onDelete(rule.uuid).catch((e) => setErr(e.message))}>Wirklich löschen</button>}
           </div>
-          <div className="dim" style={{ fontSize: 12 }}>Weitere Optionen (Gateway, Limits, Zeitpläne) bleiben beim Bearbeiten erhalten und sind weiter im OPNsense-Webinterface einstellbar.</div>
+          <div className="dim" style={{ fontSize: 12 }}>{full.setup?.home ? 'Weitere Optionen findest du in LuCI unter Netzwerk → Firewall.' : 'Weitere Optionen findest du im OPNsense-Webinterface.'}</div>
         </div>
       </aside>
     </>

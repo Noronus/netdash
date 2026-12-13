@@ -1,5 +1,67 @@
 # netdash
 
+## Home mode: OpenWrt and Unraid
+
+An optional home mode (`NETDASH_PLATFORM=home`) runs the same frontend, endpoints, event stream and login against a
+different stack: an OpenWrt router (network, devices, WiFi, fw4, SQM over SSH and ubus), a cable modem in bridge mode,
+a Realtek-based web-managed switch, an Unraid server (pools, ZFS, Docker, WireGuard, Tailscale), AdGuard Home,
+Uptime Kuma, Nginx Proxy Manager on a VPS and dnscrypt-proxy.
+
+The DNS page reads AdGuard's config and query log incrementally (by inode and byte offset) and shows a live flow of
+cache, filter, upstream and router queries, including the dnscrypt-proxy relay routes and the router's own DNS
+fallback. AdGuard DNS rewrites that point at proxy containers are shown as their own stations, with the VPN exit of
+a gluetun container if there is one.
+
+### Running locally on Windows
+
+```powershell
+.\Start-Netdash.ps1 -Setup   # first run: imports the profile, asks for a netdash password
+.\Start-Netdash.ps1          # afterwards
+```
+
+`-Notes` points at a folder with `known_hosts_router`, `known_hosts_unraid`, `id_ed25519`, `router-password` and
+`switch-password`; `-Base` and `-Port` change the data folder and port. The server listens on
+`https://127.0.0.1:8098` with a self-signed certificate and starts read-only. Needs PowerShell, Python and Node.js.
+
+### Installing on Unraid
+
+1. Copy the checkout to the Unraid host and build the image: `docker build -t netdash-home:1.2.1 .`
+2. Create `/mnt/user/appdata/netdash/ssh` (mode 700), copy `extras/unraid/secrets.example.json` to
+   `/mnt/user/appdata/netdash/secrets.json` (mode 600) and change the example addresses to your own. Put the pinned
+   host keys, the SSH key Unraid accepts and the router/switch password files in `ssh/` (mode 600).
+3. Create the dashboard login:
+
+   ```sh
+   docker run --rm -it -v /mnt/user/appdata/netdash:/config netdash-home:1.2.1 \
+     python tools/home_setup.py --base /config --login
+   ```
+
+4. Copy `extras/unraid/my-netdash.xml` to `/boot/config/plugins/dockerMan/templates-user/`, adjust the LAN IP and
+   paths, then add the container from that template in **Docker → Add Container**.
+5. Fill in the integrations under **Einstellungen → Integrationen** (Settings → Integrations). NPM API calls run with
+   `curl` on the VPS itself, so its URL must be an address of the VPS. The managed VPS firewall, port forwards and the
+   WireGuard wizard need the [VPS helper](extras/vps/README.md).
+6. Optional for diagnostics: `tcpdump` on the router and the Ookla speedtest CLI on the chosen source.
+
+### Write actions and rollback
+
+The container starts with `NETDASH_WRITE=0` (read-only); set `NETDASH_WRITE=1` to allow changes.
+
+| Action | How it runs and how it is rolled back |
+|---|---|
+| Firewall rules, zones, NAT, forwards | Staged and reviewed. A timer on the router discards the UCI changes after 60 s and reloads fw4 unless you confirm. |
+| DHCP reservation, internet block, WiFi on/off, blocking a WiFi device | Same staging and 60 s rollback. |
+| Wake-on-LAN, disconnecting a WiFi device | One-off router action, logged in the journal. |
+| Switch port or VLAN | Needs explicit consent. The previous state is saved and restored unless confirmed within 60 s; a pending rollback resumes after a restart. Uplink ports are protected. |
+| Docker start/stop/restart | Through Unraid; undo with the opposite action. |
+| Kuma monitors | Through Kuma, effective immediately. Deleting removes the history. |
+| NPM proxy host plus optional AdGuard rewrite | Saved immediately; if the rewrite fails, the new proxy host is removed again. |
+| AdGuard protection, filter lists, rules, rewrites | Immediately through the AdGuard API. |
+| VPS firewall and port forwards | The VPS helper rolls back after 60 s unless netdash confirms a new SSH connection. |
+| VPS WireGuard tunnels | The VPS helper keeps a config backup and archives deleted tunnels. |
+
+---
+
 A UniFi-style dashboard and settings board for **OPNsense**. It runs on the firewall itself, so it keeps
 working when the rest of your homelab is down, and it pulls the important parts of OPNsense and the services
 around it into one fast, live web app.

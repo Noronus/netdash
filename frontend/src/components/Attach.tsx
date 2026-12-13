@@ -34,7 +34,7 @@ export default function AttachCell({ d, long }: { d: Device; long?: boolean }) {
       {a.stale ? <span className="dim" style={{ fontSize: 11 }}>zuletzt</span> : null}
     </span>
   )
-  return <span className="row gap6 dim"><Router size={14} />OPNsense{a.iface ? ' · ' + a.iface : ''}</span>
+  return <span className="row gap6 dim"><Router size={14} />Router{a.iface ? ' · ' + a.iface : ''}</span>
 }
 
 export const AttachIcon = { Wifi }

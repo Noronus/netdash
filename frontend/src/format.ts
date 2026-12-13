@@ -81,3 +81,26 @@ export function tone(v: number | null | undefined, warn: number, bad: number): '
 export function radio(r?: string): string {
   return r === 'na' ? '5 GHz' : r === 'ng' ? '2,4 GHz' : r === '6e' ? '6 GHz' : r || ''
 }
+
+/** milliseconds with a decimal comma and at most one decimal. Accepts numbers and backend strings
+ * such as "13.350 ms" (OpenWrt ping) or "31.14". */
+export function ms(v: number | string | null | undefined): string {
+  const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v
+  if (n == null || !isFinite(n)) return '–'
+  if (n > 0 && n < 0.1) return '< 0,1 ms'
+  return nf1.format(n) + ' ms'
+}
+
+/** a "12.5 %" style backend string with a German decimal comma */
+export function pctText(v: string | null | undefined): string {
+  if (!v) return '–'
+  const n = parseFloat(v.replace(',', '.'))
+  return isFinite(n) ? pct(n, 1) : v
+}
+
+/** "seit 19:43" when the per-device "today" counters only started after midnight, else '' */
+export function todaySince(since: number | null | undefined): string {
+  if (!since) return ''
+  const midnight = new Date(); midnight.setHours(0, 0, 0, 0)
+  return since * 1000 > midnight.getTime() ? 'seit ' + clock(since) : ''
+}

@@ -18,7 +18,7 @@ export default function Login() {
           <span className="brand-mark" style={{ width: 40, height: 40, borderRadius: 12 }}><Globe size={22} /></span>
           <div>
             <h2>Netzwerk</h2>
-            <div className="dim" style={{ fontSize: 13 }}>Anmelden mit deinem OPNsense-Konto</div>
+            <div className="dim" style={{ fontSize: 13 }}>Bei netdash anmelden</div>
           </div>
         </div>
         <label>Benutzername<input className="input" autoFocus autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} /></label>

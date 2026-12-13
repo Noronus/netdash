@@ -1,0 +1,685 @@
+/* ==================================================================================================================
+   Kontur: an ImGui-style theme (Einstellungen -> Darstellung). Everything here is scoped to <html data-theme="kontur">,
+   the other themes are untouched. Palettes are classes on <html> (kp-*), k-px marks the four pixel-font palettes.
+
+   Type: the two pixel faces are drawn for exactly one size. A font pixel is one CSS pixel at --k-fs (13px) with an
+   11px line (--k-lh); the only other size used is the exact 2x for big numbers. To swap the font, change the three
+   @font-face blocks and the variables in the "font" block of [data-theme="kontur"] below, nothing else names a font.
+   ================================================================================================================== */
+
+@font-face { font-family: "PxBody"; src: url("/fonts/px-body.woff2") format("woff2"); font-weight: 400 700; font-display: block; ascent-override: 76.923%; descent-override: 38.462%; line-gap-override: 0%; }
+@font-face { font-family: "PxHead"; src: url("/fonts/px-head.woff2") format("woff2"); font-weight: 400 700; font-display: block; ascent-override: 76.923%; descent-override: 38.462%; line-gap-override: 0%; }
+/* glyphs the pixel faces lack (€ – → ↓ ↑ … ≈): Departure Mono scaled to its own 11px grid (13 * 0.84615 = 11) */
+@font-face { font-family: "PxFallback"; src: url("/fonts/DepartureMono-Regular.woff2") format("woff2"); font-weight: 400 700; font-display: block; size-adjust: 84.6154%; ascent-override: 76.923%; descent-override: 38.462%; line-gap-override: 0%; }
+
+/* ------------------------------------------------------------------ palettes (roles of an ImGui menu) */
+/* bg: behind the windows; window: window fill; well: sunken frames; panel: boxes inside wells; ink: outer outline;
+   line: inner outline; sep: hairlines; hover; taboff: inactive tab; acc/acclo/acchi: accent and its dark/light steps */
+
+.kp-glut {
+  --k-bg: #0c0c0c; --k-window: #202020; --k-well: #191919; --k-panel: #1e1e1e; --k-ink: #000; --k-line: #3d3d3d; --k-linehi: #606060;
+  --k-hover: #262626; --k-taboff: #141414; --k-sep: #2a2a2a; --k-text: #dcdcdc; --k-dim: #969696; --k-text3: #8c8c8c; --k-faint: #555;
+  --k-title: #afafaf; --k-tabdim: #808080; --k-acc: #ff7930;
+  --k-ok: #74c75a; --k-warn: #e8c547; --k-bad: #f0445a; --k-violet: #b48cf0; --k-grid: rgba(255, 255, 255, .025);
+}
+.kp-mokka {
+  --k-bg: #5c4740; --k-window: #3a2c29; --k-well: #2f2321; --k-panel: #352825; --k-ink: #0e0908; --k-line: #5e4842; --k-linehi: #866a61;
+  --k-hover: #44332f; --k-taboff: #2a1f1c; --k-sep: #46352f; --k-text: #f4e6d8; --k-dim: #c9b09f; --k-text3: #b39888; --k-faint: #7d645a;
+  --k-title: #dcc6b6; --k-tabdim: #ad9282; --k-acc: #ffb4a8;
+  --k-ok: #a9d98c; --k-warn: #f2cf6b; --k-bad: #ff5e57; --k-violet: #cfa6e8; --k-grid: rgba(255, 255, 255, .03);
+}
+.kp-tiefsee {
+  --k-bg: #0d1626; --k-window: #111c2f; --k-well: #0a1220; --k-panel: #0f192a; --k-ink: #02060d; --k-line: #233759; --k-linehi: #3a5582;
+  --k-hover: #16243b; --k-taboff: #0a111e; --k-sep: #182740; --k-text: #d9e5f5; --k-dim: #95a9c6; --k-text3: #8296b5; --k-faint: #3f5375;
+  --k-title: #b3c4dc; --k-tabdim: #7b90b0; --k-acc: #3fd0f0;
+  --k-ok: #57d68f; --k-warn: #f0b445; --k-bad: #f5576c; --k-violet: #8f9cff; --k-grid: transparent;
+  /* faint speckle: a few single pixels in a 7 x 5 tile */
+  --k-bgimg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='5' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='1' height='1' fill='%23fff' fill-opacity='.035'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%23fff' fill-opacity='.025'/%3E%3C/svg%3E");
+}
+.kp-onyx {
+  --k-bg: #121214; --k-window: #0b0b0d; --k-well: #0e0e11; --k-panel: #141417; --k-ink: #000; --k-line: #26262b; --k-linehi: #3a3a41;
+  --k-hover: #1b1b1f; --k-taboff: #0e0e11; --k-sep: #1c1c21; --k-text: #e8e8ec; --k-dim: #a3a3ad; --k-text3: #8a8a94; --k-faint: #4a4a52;
+  --k-title: #c4c4cc; --k-tabdim: #85858f; --k-acc: #f5b9c8;
+  --k-ok: #5fcf8c; --k-warn: #e6b450; --k-bad: #f06464; --k-violet: #b8a0e8; --k-grid: transparent;
+}
+.kp-schiefer {
+  --k-bg: #1c1c1c; --k-window: #141414; --k-well: #0f0f0f; --k-panel: #121212; --k-ink: #000; --k-line: #2f2f2f; --k-linehi: #4b4b4b;
+  --k-hover: #1b1b1b; --k-taboff: #0b0b0b; --k-sep: #222; --k-text: #e0e0e6; --k-dim: #a0a0aa; --k-text3: #8a8a94; --k-faint: #4a4a50;
+  --k-title: #b8b8c2; --k-tabdim: #7e7e88; --k-acc: #8f9bff;
+  --k-ok: #6bd08e; --k-warn: #e3b450; --k-bad: #ef6262; --k-violet: #e0a0c8; --k-grid: rgba(255, 255, 255, .02);
+}
+
+/* ------------------------------------------------------------------ tokens */
+
+:root[data-theme="kontur"] {
+  /* font: the only place that names the faces and their native metrics */
+  --k-font: "PxBody", "PxFallback", ui-monospace, monospace;
+  --k-head: "PxHead", "PxBody", "PxFallback", ui-monospace, monospace;
+  --k-fs: 13px;               /* native size: one font pixel = one CSS pixel */
+  --k-lh: 11px;               /* native line: single-line rows, padding makes the height */
+  --k-lh-prose: calc(var(--k-lh) + 4px);  /* wrapped text; odd, so the baseline stays on a whole pixel */
+  --k-fs2: calc(var(--k-fs) * 2);         /* big numbers: exact 2x */
+  --k-lh2: calc(var(--k-lh) * 2);
+  /* control heights: odd, so an 11px line or a 13/15px icon centres on whole pixels */
+  --k-ctl: calc(var(--k-lh) + 18px);      /* 29 */
+  --k-ctl-sm: calc(var(--k-lh) + 12px);   /* 23 */
+  --k-gap: 6px;
+
+  /* the one accent (palette default or the user's pick); every accent shade below is derived from it */
+  --k-accent: var(--k-accent-user, var(--k-acc));
+  --k-acclo: color-mix(in srgb, var(--k-accent) 68%, #000);
+  --k-acchi: color-mix(in srgb, var(--k-accent) 60%, #fff);
+  /* text on an accent fill: black or white by the accent's luminance (set by theme.ts) */
+  --k-on-accent: var(--k-on-accent-user, #000);
+  --k-ts: none;
+
+  --font: var(--k-font);
+  --mono: var(--k-font);
+  --bg: var(--k-well);
+  --bg-2: var(--k-window);
+  --surface: var(--k-window);
+  --surface-2: var(--k-panel);
+  --surface-3: var(--k-hover);
+  --border: var(--k-line);
+  --border-soft: var(--k-sep);
+  --text: var(--k-text);
+  --text-2: var(--k-dim);
+  --text-3: var(--k-text3);
+  --accent: var(--k-accent);
+  --accent-2: var(--k-accent);
+  --accent-soft: color-mix(in srgb, var(--k-accent) 16%, transparent);
+  --down: var(--k-accent);
+  --up: var(--k-title);   /* upload: a light neutral, so it never collides with any accent */
+  --ok: var(--k-ok);
+  --ok-soft: color-mix(in srgb, var(--k-ok) 15%, transparent);
+  --warn: var(--k-warn);
+  --warn-soft: color-mix(in srgb, var(--k-warn) 15%, transparent);
+  --bad: var(--k-bad);
+  --bad-soft: color-mix(in srgb, var(--k-bad) 15%, transparent);
+  --violet: var(--k-violet);
+  --radius: 0px;
+  --radius-sm: 0px;
+  --shadow: none;
+  --shadow-lg: none;
+  color-scheme: dark;
+}
+/* Onyx: the calm one, sans-serif and a small radius; its own type metrics */
+:root[data-theme="kontur"].kp-onyx {
+  --k-font: "Inter", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --k-head: var(--k-font);
+  --k-lh: 17px;
+  --k-lh-prose: 19px;
+  --k-fs2: 24px;
+  --k-lh2: 29px;
+  --k-ctl: 31px;
+  --k-ctl-sm: 25px;
+  --radius: 8px;
+  --radius-sm: 6px;
+}
+/* the pixel palettes: hard 1px outline plus a small hard drop shadow on every glyph */
+:root[data-theme="kontur"].k-px {
+  --k-ts: -1px 0 var(--k-ink), 1px 0 var(--k-ink), 0 -1px var(--k-ink), 0 1px var(--k-ink), -1px -1px var(--k-ink), 1px -1px var(--k-ink), -1px 1px var(--k-ink), 1px 1px var(--k-ink),
+    1px 2px rgba(0, 0, 0, .55), 2px 1px rgba(0, 0, 0, .55), 2px 2px rgba(0, 0, 0, .55);
+}
+
+/* ------------------------------------------------------------------ base */
+
+/* phones must not "boost" text in wide tables: the pixel faces only exist at their native size */
+[data-theme="kontur"] { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+[data-theme="kontur"] body {
+  background-color: var(--k-bg);
+  background-image: var(--k-bgimg, none), linear-gradient(var(--k-grid) 1px, transparent 1px), linear-gradient(90deg, var(--k-grid) 1px, transparent 1px);
+  background-size: auto, 24px 24px, 24px 24px;
+  color: var(--k-text);
+  font: var(--k-fs) / var(--k-lh-prose) var(--k-font);
+  text-shadow: var(--k-ts);
+  font-kerning: none; font-variant-ligatures: none; font-feature-settings: "kern" 0, "liga" 0, "calt" 0; font-synthesis: none;
+  letter-spacing: 0; word-spacing: 0;
+  -webkit-font-smoothing: none; -moz-osx-font-smoothing: grayscale; font-smooth: never; text-rendering: geometricPrecision;
+}
+[data-theme="kontur"].kp-onyx body { -webkit-font-smoothing: antialiased; text-rendering: auto; font-feature-settings: "cv11"; }
+[data-theme="kontur"] *, [data-theme="kontur"] *::before, [data-theme="kontur"] *::after {
+  border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  letter-spacing: 0 !important; text-transform: none !important;
+}
+[data-theme="kontur"] button, [data-theme="kontur"] input, [data-theme="kontur"] select, [data-theme="kontur"] textarea { font: inherit; text-shadow: inherit; letter-spacing: 0; }
+[data-theme="kontur"] a { color: var(--k-accent); }
+[data-theme="kontur"] ::selection { background: var(--k-accent); color: var(--k-on-accent); text-shadow: none; }
+[data-theme="kontur"] * { scrollbar-color: var(--k-line) var(--k-well); }
+
+/* pixel palettes: one family, one size everywhere; inline sizes from the components are overridden */
+.k-px[data-theme="kontur"] body *:not(svg):not(svg *) { font-family: var(--k-font) !important; font-size: var(--k-fs) !important; font-weight: 400 !important; }
+.k-px[data-theme="kontur"] :is(h1, h2, h3, h4, b, strong, th, .wm-brand, .card-h h3, .nav-item.active, .seg button.on, .kpi .v, .brand .txt, .look-name) { font-family: var(--k-head) !important; }
+/* inline line heights from the components (1.5, 1.6 ...) would put every other line on a fraction of a pixel */
+.k-px[data-theme="kontur"] body [style*="line-height"]:not(svg) { line-height: var(--k-lh-prose) !important; }
+.k-px[data-theme="kontur"] .kpi .v { font-size: var(--k-fs2) !important; line-height: var(--k-lh2) !important; }
+.k-px[data-theme="kontur"] .kpi .v small { font-family: var(--k-font) !important; font-size: var(--k-fs) !important; line-height: var(--k-lh) !important; margin-left: 6px; color: var(--k-dim) !important; }
+.k-px[data-theme="kontur"] .brand .txt small { font-family: var(--k-font) !important; }
+/* the native line for everything that is one row high */
+[data-theme="kontur"] :is(.btn, .seg button, .badge, .input, select, .nav-item, .card-h, .tbl th, .tbl td, .li, .chip, .legend, .wanpill, .wm-tail, .top h1, .wm-brand,
+  .mnav button, .mitem, .tport, .fnode, .fzone-l, .dlabel, .lbl-sm, .form label, .kv, .src-err, .tdev, .tmini, .tmore, .search, .msearch) { line-height: var(--k-lh); }
+.kp-onyx[data-theme="kontur"] body { font-size: 13px; }
+
+/* the ring knobs are per element: never inherited, so a window's top line or fill does not leak into its controls */
+@property --r-ink { syntax: "*"; inherits: false; }
+@property --r-line { syntax: "*"; inherits: false; }
+@property --r-fill { syntax: "*"; inherits: false; }
+@property --r-img { syntax: "*"; inherits: false; }
+@property --r-top { syntax: "*"; inherits: false; }
+@property --r-extra { syntax: "*"; inherits: false; }
+
+/* ------------------------------------------------------------------ rings (pixel palettes)
+   Black outer line, inner line, fill, with the two-step pixel corner of the reference menu, painted as background
+   layers so every pixel is exact and nothing is clipped. --r-ink / --r-line / --r-fill pick the colours per element. */
+
+.k-px[data-theme="kontur"] :is(.card, .drawer, .modal, .login form, .msheet, .toast, .side, .top, .chart .tip, .banner, .form, .upd, .wifi-radio-card,
+  .tnode, .tcol, .tdev, .tmini, .path .hop, .ew-caption, .ew-stat, .mitem, .pz-ctl button, .btn, .icon-btn:hover, .seg button, .fnode, .tpanel, .tport,
+  .chip, .dev-ic, .mnav, .look-pal, .station-row:hover, .storage-alert, .fzone, .row[style*="border-soft"], .col[style*="border-soft"]) {
+  border: 0 !important;
+  background:
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) left 2px top 2px / 1px 1px no-repeat,
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) right 2px top 2px / 1px 1px no-repeat,
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) left 2px bottom 2px / 1px 1px no-repeat,
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) right 2px bottom 2px / 1px 1px no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 1px top 1px / 1px 1px no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) right 1px top 1px / 1px 1px no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 1px bottom 1px / 1px 1px no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) right 1px bottom 1px / 1px 1px no-repeat,
+    var(--r-top, linear-gradient(transparent 0 0)) left 3px top 2px / calc(100% - 6px) 1px no-repeat,
+    var(--r-img, linear-gradient(var(--r-fill, var(--k-window)) 0 0)) left 2px top 2px / calc(100% - 4px) calc(100% - 4px) no-repeat,
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) left 1px top 1px / calc(100% - 2px) calc(100% - 2px) no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 2px top 0 / calc(100% - 4px) 100% no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 0 top 2px / 100% calc(100% - 4px) no-repeat !important;
+}
+/* sunken frame: ink, line, ink, fill (inputs, the body of every window, meters, the flow stage) */
+.k-px[data-theme="kontur"] :is(.card-b, .input, select, .search, .msearch, .console, .flow-stage, .pz, .meter, input[type=checkbox], input[type=range], .switch, .look-color) {
+  border: 0 !important;
+  background:
+    var(--r-extra, linear-gradient(transparent 0 0)),
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) left 2px top 2px / 1px 1px no-repeat,
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) right 2px top 2px / 1px 1px no-repeat,
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) left 2px bottom 2px / 1px 1px no-repeat,
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) right 2px bottom 2px / 1px 1px no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 1px top 1px / 1px 1px no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) right 1px top 1px / 1px 1px no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 1px bottom 1px / 1px 1px no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) right 1px bottom 1px / 1px 1px no-repeat,
+    var(--r-img, linear-gradient(var(--r-fill, var(--k-well)) 0 0)) left 3px top 3px / calc(100% - 6px) calc(100% - 6px) no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 2px top 2px / calc(100% - 4px) calc(100% - 4px) no-repeat,
+    linear-gradient(var(--r-line, var(--k-line)) 0 0) left 1px top 1px / calc(100% - 2px) calc(100% - 2px) no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 2px top 0 / calc(100% - 4px) 100% no-repeat,
+    linear-gradient(var(--r-ink, var(--k-ink)) 0 0) left 0 top 2px / 100% calc(100% - 4px) no-repeat !important;
+}
+/* the accent line along the top of a top-level window: fades out at both ends */
+.k-px[data-theme="kontur"] :is(.content > .card, .grid > .card, .card:not(.card .card), .drawer, .modal, .login form, .msheet) {
+  --r-top: linear-gradient(90deg, transparent, var(--k-accent) 22%, var(--k-accent) 78%, transparent);
+}
+.k-px[data-theme="kontur"] .card .card { --r-top: none; }
+/* nesting: window > frame > panel, each a step apart */
+.k-px[data-theme="kontur"] :is(.row[style*="border-soft"], .col[style*="border-soft"], .card .card, .card .form, .card .upd, .card .wifi-radio-card, .card .tile, .card .tdev, .card .tmini, .card .path .hop, .ew-stat, .tpanel, .chart .tip, .mitem, .look-pal) { --r-fill: var(--k-panel); }
+.k-px[data-theme="kontur"] :is(.chart .tip, .toast) { --r-fill: var(--k-well); --r-line: var(--k-linehi); }
+.k-px[data-theme="kontur"] :is(.btn, .seg button.on, .pz-ctl button, .icon-btn:hover) { --r-img: linear-gradient(var(--k-hover), var(--k-window)); }
+.k-px[data-theme="kontur"] :is(.btn:hover, .pz-ctl button:hover) { --r-img: linear-gradient(color-mix(in srgb, var(--k-hover) 60%, var(--k-linehi)), var(--k-hover)); }
+.k-px[data-theme="kontur"] .seg button:not(.on) { --r-fill: var(--k-taboff); }
+.k-px[data-theme="kontur"] .seg button:not(.on):hover { --r-fill: var(--k-hover); }
+.k-px[data-theme="kontur"] :is(.btn.primary) { --r-line: var(--k-acclo); }
+.k-px[data-theme="kontur"] .btn.ghost:not(:hover) { background: none !important; }
+.k-px[data-theme="kontur"] .dev-ic { --r-fill: var(--k-well); }
+.k-px[data-theme="kontur"] :is(.side, .top, .mnav) { --r-fill: var(--k-window); }
+.k-px[data-theme="kontur"] :is(.card.click:hover, .tile:hover, .tdev:hover, .tmini:hover, .mitem:hover, .look-pal:hover, .upd.click:hover, .fnode:hover) { --r-line: var(--k-linehi); }
+.k-px[data-theme="kontur"] :is(.mitem.active, .look-pal.on, .tcol.sel, .fnode.viewer) { --r-line: var(--k-accent); }
+.k-px[data-theme="kontur"] :is(.input:focus, select:focus, .search:focus-within, .msearch:focus-within, .look-color:focus-visible) { --r-line: var(--k-accent); }
+.k-px[data-theme="kontur"] .card[style*="--bad"] { --r-line: var(--k-bad); }
+.k-px[data-theme="kontur"] .banner.warn, .k-px[data-theme="kontur"] .storage-alert { --r-line: color-mix(in srgb, var(--k-warn) 60%, var(--k-line)); --r-fill: color-mix(in srgb, var(--k-warn) 7%, var(--k-window)); }
+.k-px[data-theme="kontur"] .banner.acc { --r-line: var(--k-acclo); --r-fill: color-mix(in srgb, var(--k-accent) 7%, var(--k-window)); }
+.k-px[data-theme="kontur"] .fzone { --r-fill: transparent; --r-line: var(--k-sep); }
+.k-px[data-theme="kontur"] .fzone.net { --r-fill: color-mix(in srgb, var(--k-window) 35%, transparent); }
+
+/* ------------------------------------------------------------------ Onyx: plain 1px borders with a small radius */
+
+.kp-onyx[data-theme="kontur"] :is(.card, .drawer, .modal, .login form, .msheet, .toast, .side, .top, .chart .tip, .banner, .form, .upd, .wifi-radio-card,
+  .tnode, .tcol, .tdev, .tmini, .path .hop, .ew-caption, .ew-stat, .mitem, .pz-ctl button, .btn, .seg, .fnode, .tpanel, .chip, .dev-ic, .look-pal,
+  .card-b, .input, select, .search, .msearch, .console, .flow-stage, .pz, .look-color) {
+  border: 1px solid var(--k-line); background-color: var(--k-window);
+}
+.kp-onyx[data-theme="kontur"] :is(.card, .modal, .login form, .side, .top, .flow-stage, .pz, .console, .msheet, .tnode, .tcol, .look-pal, .form, .upd, .banner, .wifi-radio-card, .fnode, .card-b) { border-radius: var(--radius) !important; }
+.kp-onyx[data-theme="kontur"] :is(.btn, .seg, .input, select, .search, .msearch, .chip, .dev-ic, .tdev, .tmini, .path .hop, .mitem, .pz-ctl button, .chart .tip, .toast, .ew-stat, .ew-caption, .badge, .look-color, .tport) { border-radius: var(--radius-sm) !important; }
+.kp-onyx[data-theme="kontur"] :is(.seg button) { border-radius: 4px !important; }
+.kp-onyx[data-theme="kontur"] :is(.dot, .switch i, .meter > i) { border-radius: 999px !important; }
+.kp-onyx[data-theme="kontur"] .switch { border-radius: 999px !important; }
+.kp-onyx[data-theme="kontur"] :is(.card-b, .input, select, .search, .msearch, .console, .flow-stage, .pz) { background-color: var(--k-well); }
+.kp-onyx[data-theme="kontur"] :is(.card .card, .card .form, .card .upd, .card .wifi-radio-card, .card .tdev, .card .path .hop, .ew-stat, .tpanel, .mitem, .look-pal) { background-color: var(--k-panel) !important; }
+.kp-onyx[data-theme="kontur"] .card-b { border-color: var(--k-sep); }
+.kp-onyx[data-theme="kontur"] .btn { background-color: var(--k-hover); }
+.kp-onyx[data-theme="kontur"] .btn:hover { background-color: color-mix(in srgb, var(--k-hover) 60%, var(--k-linehi)); }
+.kp-onyx[data-theme="kontur"] .btn.ghost:not(:hover) { background: none; border-color: transparent; }
+.kp-onyx[data-theme="kontur"] .btn.primary { border-color: var(--k-acclo); }
+.kp-onyx[data-theme="kontur"] .seg { padding: 2px; gap: 2px; background-color: var(--k-well); }
+.kp-onyx[data-theme="kontur"] .seg button { background: transparent; }
+.kp-onyx[data-theme="kontur"] .seg button.on { background: var(--k-hover); }
+.kp-onyx[data-theme="kontur"] :is(.input:focus, select:focus, .search:focus-within, .msearch:focus-within, .mitem.active, .look-pal.on, .tcol.sel, .fnode.viewer) { border-color: var(--k-accent); }
+.kp-onyx[data-theme="kontur"] :is(.card.click:hover, .tdev:hover, .mitem:hover, .look-pal:hover, .fnode:hover) { border-color: var(--k-linehi); }
+.kp-onyx[data-theme="kontur"] .meter { background: var(--k-hover); height: 4px !important; }
+.kp-onyx[data-theme="kontur"] .switch { width: 34px; height: 20px; background: var(--k-hover); border: 1px solid var(--k-line); }
+.kp-onyx[data-theme="kontur"] .switch i { top: 3px; left: 3px; width: 12px; height: 12px; background: var(--k-dim); }
+.kp-onyx[data-theme="kontur"] .switch.on { background: color-mix(in srgb, var(--k-accent) 30%, var(--k-hover)); border-color: var(--k-acclo); }
+.kp-onyx[data-theme="kontur"] .switch.on i { left: 17px; background: var(--k-accent); }
+.kp-onyx[data-theme="kontur"] input[type=checkbox] { border: 1px solid var(--k-linehi); background: var(--k-well); border-radius: 4px !important; }
+.kp-onyx[data-theme="kontur"] .card-b { margin: 0 8px 8px; }
+.kp-onyx[data-theme="kontur"] .fzone { border: 1px dashed var(--k-line); background: transparent; border-radius: 8px !important; }
+
+/* ------------------------------------------------------------------ shell */
+
+[data-theme="kontur"] .shell { grid-template-columns: 216px minmax(0, 1fr); gap: var(--k-gap); padding: var(--k-gap); }
+[data-theme="kontur"] .side { top: var(--k-gap); height: calc(100vh - 2 * var(--k-gap)); padding: 8px 8px 8px; gap: 1px; }
+[data-theme="kontur"] .brand { gap: 8px; padding: 2px 2px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--k-sep); font-size: var(--k-fs); }
+[data-theme="kontur"] .brand-mark { width: 29px; height: 29px; background: var(--k-well) !important; color: var(--k-accent); outline: 1px solid var(--k-ink); border: 1px solid var(--k-line); }
+.kp-onyx[data-theme="kontur"] .brand-mark { outline: 0; border-radius: var(--radius-sm) !important; }
+[data-theme="kontur"] .brand-mark svg { width: 15px; height: 15px; }
+[data-theme="kontur"] .brand .txt { color: var(--k-text); }
+[data-theme="kontur"] .brand small { color: var(--k-dim); margin-top: 4px; font-size: var(--k-fs); }
+[data-theme="kontur"] .nav-item {
+  gap: 8px; padding: 0 8px; height: var(--k-ctl); color: var(--k-dim); font-size: var(--k-fs); font-weight: 400;
+  transition: color .1s, background-color .1s;
+}
+[data-theme="kontur"] .nav-item svg { width: 15px; height: 15px; flex: none; color: var(--k-text3); }
+[data-theme="kontur"] .nav-item:hover { background: var(--k-hover); color: var(--k-text); }
+[data-theme="kontur"] .nav-item.active {
+  color: var(--k-accent); background: linear-gradient(var(--k-accent) 0 0) left top / 2px 100% no-repeat, var(--k-panel);
+}
+[data-theme="kontur"] .nav-item.active svg { color: var(--k-accent); }
+[data-theme="kontur"] .nav-sep { background: var(--k-sep); margin: 6px 0; }
+[data-theme="kontur"] .side-foot { padding: 8px 0 0; gap: 2px; border-top: 1px solid var(--k-sep); color: var(--k-dim); font-size: var(--k-fs); }
+[data-theme="kontur"] .side-foot > .row { padding: 0 8px; height: 21px; }
+
+/* the top strip: a watermark bar, "netdash / Seite ... user | live | time" */
+[data-theme="kontur"] .top {
+  top: 0; gap: 0; padding: 0 3px 0 10px; min-height: 37px; margin-bottom: 0; flex-wrap: nowrap;
+}
+[data-theme="kontur"] .wm-brand { color: var(--k-accent); white-space: nowrap; }
+[data-theme="kontur"] .wm-brand::after { content: "/"; color: var(--k-text3); margin: 0 7px; font-family: var(--k-font); }
+[data-theme="kontur"] .top h1 { font-size: var(--k-fs); font-weight: 400; color: var(--k-text); white-space: nowrap; }
+[data-theme="kontur"] .top .spacer { min-width: 12px; }
+[data-theme="kontur"] .app-readonly { margin-right: 8px; }
+[data-theme="kontur"] .search { width: 248px; height: var(--k-ctl); padding: 0 9px; gap: 7px; color: var(--k-text3); margin-right: 3px; }
+[data-theme="kontur"] .search svg, [data-theme="kontur"] .msearch svg { width: 13px; height: 13px; flex: none; }
+[data-theme="kontur"] .search input, [data-theme="kontur"] .msearch input { font-size: var(--k-fs); line-height: var(--k-lh); padding: 0; height: var(--k-lh); color: var(--k-text); }
+[data-theme="kontur"] .search input::placeholder, [data-theme="kontur"] .msearch input::placeholder, [data-theme="kontur"] .input::placeholder { color: var(--k-text3); opacity: 1; }
+[data-theme="kontur"] .wanpill, [data-theme="kontur"] .wm-tail {
+  display: flex; align-items: center; gap: 0; padding: 0 7px; height: var(--k-ctl); border: 0 !important; background: none !important;
+  font-size: var(--k-fs); font-weight: 400; white-space: nowrap; color: var(--k-dim);
+}
+[data-theme="kontur"] .wanpill > * + *::before, [data-theme="kontur"] .wm-tail > * + *::before { content: "|"; color: var(--k-faint); margin: 0 7px; }
+[data-theme="kontur"] .wanpill { border-left: 1px solid var(--k-sep) !important; }
+[data-theme="kontur"] .wm-tail { border-left: 1px solid var(--k-sep) !important; }
+[data-theme="kontur"] .wm-tail .ok { color: var(--k-ok); }
+[data-theme="kontur"] .wm-tail .warn { color: var(--k-warn); }
+[data-theme="kontur"] .wm-tail > :last-child { color: var(--k-text); }
+[data-theme="kontur"] .content { padding: var(--k-gap) 0 0; gap: var(--k-gap); }
+[data-theme="kontur"] .src-err { color: var(--k-warn); font-size: var(--k-fs); }
+
+/* ------------------------------------------------------------------ windows (cards) */
+
+[data-theme="kontur"] .grid { gap: var(--k-gap); }
+[data-theme="kontur"] .card { position: relative; transition: none; }
+/* title band: 27px inside the 2px ring, title 8px from the top like the reference menu */
+[data-theme="kontur"] .card-h { min-height: 29px; padding: 2px 8px 0; gap: 7px; align-items: center; flex-wrap: wrap; row-gap: 3px; }
+[data-theme="kontur"] .card-h h3 { font-size: var(--k-fs); font-weight: 400; color: var(--k-text); line-height: var(--k-lh); white-space: nowrap; }
+[data-theme="kontur"] .card-h .ic { color: var(--k-accent); }
+[data-theme="kontur"] .card-h .ic svg { width: 13px; height: 13px; }
+[data-theme="kontur"] .card-h .act { font-size: var(--k-fs); color: var(--k-dim); gap: 6px; }
+[data-theme="kontur"] .card-b { margin: 0 8px 8px; padding: 9px; }
+[data-theme="kontur"] .card > .card-b:first-child { margin-top: 8px; }
+[data-theme="kontur"] .card-b.flush { padding: 3px; }
+[data-theme="kontur"] .card-b.fill { margin-bottom: 8px; }
+/* a window inside a window is a panel: no second frame for its body */
+.k-px[data-theme="kontur"] .card .card > .card-b, .k-px[data-theme="kontur"] .card .card > .card-b.flush { background: none !important; margin: 0; padding: 4px 9px 9px; }
+.k-px[data-theme="kontur"] .card .card > .card-b:first-child { padding-top: 9px; }
+.kp-onyx[data-theme="kontur"] .card .card > .card-b { border: 0; background: none; margin: 0; padding: 4px 10px 10px; }
+[data-theme="kontur"] .card .card .card-h { min-height: 27px; }
+[data-theme="kontur"] .tiles { gap: var(--k-gap); }
+
+[data-theme="kontur"] .kpi { gap: 6px; }
+[data-theme="kontur"] .kpi .v { font-weight: 400; color: var(--k-text); }
+[data-theme="kontur"] .kpi .s { color: var(--k-dim); font-size: var(--k-fs); gap: 4px 10px; }
+
+/* ------------------------------------------------------------------ controls */
+
+[data-theme="kontur"] .btn {
+  height: var(--k-ctl); padding: 0 10px; gap: 6px; color: var(--k-text); font-weight: 400; font-size: var(--k-fs);
+  transition: color .1s, background-color .1s; justify-content: center; white-space: nowrap;
+}
+[data-theme="kontur"] .btn svg { width: 13px; height: 13px; flex: none; }
+[data-theme="kontur"] .btn.sm { height: var(--k-ctl-sm); padding: 0 8px; font-size: var(--k-fs); position: relative; }
+/* compact look, but at least a 29px hit area */
+[data-theme="kontur"] .btn.sm::after, [data-theme="kontur"] .seg button::after { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -3px; }
+[data-theme="kontur"] .btn.primary { color: var(--k-accent); border-color: var(--k-acclo); }
+.kp-onyx[data-theme="kontur"] .btn.primary { background-color: color-mix(in srgb, var(--k-accent) 14%, var(--k-hover)); }
+[data-theme="kontur"] .btn.primary:hover { filter: none; color: var(--k-acchi); }
+[data-theme="kontur"] .btn.ghost { color: var(--k-dim); }
+[data-theme="kontur"] .btn.ghost:hover { color: var(--k-text); }
+[data-theme="kontur"] .btn:disabled { opacity: .45; }
+[data-theme="kontur"] .icon-btn { width: var(--k-ctl) !important; height: var(--k-ctl) !important; color: var(--k-dim); }
+[data-theme="kontur"] .icon-btn svg { width: 15px; height: 15px; }
+[data-theme="kontur"] .icon-btn:hover { color: var(--k-text); }
+
+/* tabs: a row of equal boxes; the open one is lighter with the label in the accent */
+[data-theme="kontur"] .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 0; border: 0; background: none; }
+[data-theme="kontur"] .seg button {
+  position: relative; height: var(--k-ctl-sm); padding: 0 9px; color: var(--k-tabdim); font-size: var(--k-fs); font-weight: 400;
+  transition: color .1s; white-space: nowrap;
+}
+[data-theme="kontur"] .seg button:hover { color: var(--k-text); }
+[data-theme="kontur"] .seg button.on { color: var(--k-accent); }
+.kp-onyx[data-theme="kontur"] .seg button.on { color: var(--k-text); box-shadow: inset 0 -2px 0 var(--k-accent) !important; }
+
+[data-theme="kontur"] .input, [data-theme="kontur"] select.input, [data-theme="kontur"] select {
+  height: var(--k-ctl); padding: 0 9px !important; color: var(--k-text); font-size: var(--k-fs) !important; line-height: var(--k-lh); outline: 0;
+}
+[data-theme="kontur"] textarea.input { height: auto; padding: 9px !important; line-height: var(--k-lh-prose); }
+[data-theme="kontur"] .card-h .act :is(.input, select), [data-theme="kontur"] .filters :is(.input, select) { height: var(--k-ctl-sm); }
+[data-theme="kontur"] .card-h .act .input:not(select), [data-theme="kontur"] .filters .input:not(select) { padding: 0 8px !important; }
+/* dropdown: a small "+" at the right, two 1px bars centred on whole pixels (odd heights) */
+[data-theme="kontur"] select, [data-theme="kontur"] select.input { appearance: none; -webkit-appearance: none; }
+[data-theme="kontur"] select.input, [data-theme="kontur"] select { padding-right: 24px !important; }
+/* stacked one-line labels (name over vendor) need air between two 11px lines */
+[data-theme="kontur"] .col[style*="gap: 0"] { gap: 3px !important; }
+.k-px[data-theme="kontur"] select {
+  --r-extra: linear-gradient(var(--k-dim) 0 0) right 9px center / 7px 1px no-repeat, linear-gradient(var(--k-dim) 0 0) right 12px center / 1px 7px no-repeat;
+}
+.kp-onyx[data-theme="kontur"] select {
+  background-image: linear-gradient(var(--k-dim) 0 0), linear-gradient(var(--k-dim) 0 0); background-repeat: no-repeat;
+  background-position: right 10px center, right 13px center; background-size: 7px 1px, 1px 7px;
+}
+[data-theme="kontur"] select option { background: var(--k-well); color: var(--k-text); }
+
+[data-theme="kontur"] input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; width: 13px; height: 13px; margin: 0; flex: none; cursor: pointer; vertical-align: middle;
+}
+.k-px[data-theme="kontur"] input[type=checkbox]:checked { --r-fill: var(--k-accent); }
+.kp-onyx[data-theme="kontur"] input[type=checkbox]:checked { background: var(--k-accent); border-color: var(--k-accent); }
+[data-theme="kontur"] input[type=checkbox]:disabled { opacity: .45; }
+
+[data-theme="kontur"] .switch { width: 27px; height: 15px; transition: none; }
+[data-theme="kontur"] .switch i { top: 4px; left: 4px; width: 7px; height: 7px; background: var(--k-tabdim); transition: background-color .12s; }
+[data-theme="kontur"] .switch.on i { left: 16px; background: var(--k-accent); }
+
+[data-theme="kontur"] input[type=range] { appearance: none; -webkit-appearance: none; height: 13px; padding: 0 3px; }
+[data-theme="kontur"] input[type=range]::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 7px; height: 7px; background: var(--k-accent); border: 0; }
+[data-theme="kontur"] input[type=color].look-color { appearance: none; -webkit-appearance: none; width: 39px; height: var(--k-ctl); padding: 4px !important; cursor: pointer; border: 0; }
+.kp-onyx[data-theme="kontur"] input[type=color].look-color { border: 1px solid var(--k-line); }
+[data-theme="kontur"] .look-color::-webkit-color-swatch-wrapper { padding: 0; }
+[data-theme="kontur"] .look-color::-webkit-color-swatch { border: 0; border-radius: 0; }
+
+[data-theme="kontur"] .meter { height: 9px !important; padding: 3px; overflow: hidden; }
+[data-theme="kontur"] .meter > i { transition: width .3s; }
+.kp-onyx[data-theme="kontur"] .meter { padding: 0; }
+
+[data-theme="kontur"] .badge { padding: 2px 4px; font-size: var(--k-fs); font-weight: 400; gap: 4px; background: var(--k-hover); color: var(--k-dim); }
+[data-theme="kontur"] .badge svg { width: 11px; height: 11px; }
+[data-theme="kontur"] .badge.ok { background: var(--ok-soft); color: var(--k-ok); }
+[data-theme="kontur"] .badge.warn { background: var(--warn-soft); color: var(--k-warn); }
+[data-theme="kontur"] .badge.bad { background: var(--bad-soft); color: var(--k-bad); }
+[data-theme="kontur"] .badge.acc { background: var(--accent-soft); color: var(--k-accent); }
+[data-theme="kontur"] .mbadge { width: auto; min-width: 15px; height: 15px; padding: 0 3px; font-size: var(--k-fs); line-height: var(--k-lh); background: var(--k-bad); color: #fff; font-weight: 400; }
+
+/* status: small squares with an ink outline, the colour alone is never the only cue (labels stay) */
+[data-theme="kontur"] .dot { width: 7px; height: 7px; outline: 1px solid var(--k-ink); }
+.kp-onyx[data-theme="kontur"] .dot { outline: 0; width: 8px; height: 8px; }
+[data-theme="kontur"] .dot.off { opacity: .7; }
+
+[data-theme="kontur"] .chip { padding: 0 3px 0 8px; height: var(--k-ctl-sm); gap: 4px; font-size: var(--k-fs); --r-fill: var(--k-panel); }
+[data-theme="kontur"] .chip button { color: var(--k-text3); padding: 0 3px; }
+[data-theme="kontur"] .chip button svg { width: 11px; height: 11px; }
+
+[data-theme="kontur"] .dev-ic { width: 27px; height: 27px; color: var(--k-dim); }
+[data-theme="kontur"] .dev-ic svg { width: 15px; height: 15px; }
+[data-theme="kontur"] .dev-ic.on { color: var(--k-accent); }
+[data-theme="kontur"] .dev-ic.lg { width: 45px; height: 45px; }
+[data-theme="kontur"] .dev-ic.lg svg { width: 25px; height: 25px; }
+.k-px[data-theme="kontur"] .dev-ic.on { --r-line: var(--k-acclo); }
+
+/* focus: a 1px accent outline, on every interactive element */
+[data-theme="kontur"] :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 1px solid var(--k-accent) !important; outline-offset: 1px; }
+[data-theme="kontur"] :is(.input, select, input[type=checkbox]):focus-visible { outline-offset: 0; }
+/* framed fields show focus with their own accent ring line, no second outline */
+.k-px[data-theme="kontur"] :is(.input, select, .search input, .msearch input):focus-visible { outline: 0 !important; }
+
+/* ------------------------------------------------------------------ lists, tables, key/value */
+
+[data-theme="kontur"] .li { padding: 6px 9px; gap: 9px; border-top: 1px solid var(--k-sep); min-height: 29px; }
+[data-theme="kontur"] .li:first-child { border-top: 0; }
+[data-theme="kontur"] .li.click:hover, [data-theme="kontur"] .station-row:hover { background-color: var(--k-hover); }
+[data-theme="kontur"] .upd { padding: 6px 9px; gap: 9px; }
+[data-theme="kontur"] table.tbl { font-size: var(--k-fs); }
+[data-theme="kontur"] .tbl th {
+  padding: 8px 9px 7px; font-size: var(--k-fs); font-weight: 400; color: var(--k-tabdim); background: var(--k-well);
+  border-bottom: 1px solid var(--k-line); transition: color .1s;
+}
+[data-theme="kontur"] .tbl th:hover { color: var(--k-text); }
+[data-theme="kontur"] .tbl th .sort { color: var(--k-accent); opacity: 1; }
+[data-theme="kontur"] .tbl td { padding: 8px 9px 7px; border-bottom: 1px solid var(--k-sep); }
+[data-theme="kontur"] .tbl tbody tr { transition: none; }
+[data-theme="kontur"] .tbl tbody tr:hover td { background: var(--k-hover); }
+[data-theme="kontur"] .tbl tr.off td { color: var(--k-text3); }
+[data-theme="kontur"] .tbl td .dev-ic { margin: -8px 0 -7px; }
+[data-theme="kontur"] .pm th { font-size: var(--k-fs); font-weight: 400; color: var(--k-tabdim); padding: 8px 9px 7px; border-bottom-color: var(--k-line); }
+[data-theme="kontur"] .pm td { padding: 8px 9px 7px; border-bottom-color: var(--k-sep); }
+[data-theme="kontur"] .kv { gap: 6px 12px; font-size: var(--k-fs); line-height: var(--k-lh-prose); }
+[data-theme="kontur"] .kv dt { color: var(--k-dim); }
+[data-theme="kontur"] .mono { font-size: var(--k-fs); }
+[data-theme="kontur"] .muted { color: var(--k-dim); }
+[data-theme="kontur"] .dim { color: var(--k-text3); }
+[data-theme="kontur"] .lbl-sm, [data-theme="kontur"] .dlabel, [data-theme="kontur"] .form label { color: var(--k-dim); font-weight: 400; font-size: var(--k-fs); gap: 6px; }
+[data-theme="kontur"] .form label.check { color: var(--k-text); gap: 7px; }
+[data-theme="kontur"] .form { padding: 10px; gap: 10px; }
+[data-theme="kontur"] .empty { color: var(--k-text3); padding: 24px 12px; }
+[data-theme="kontur"] .err { color: var(--k-bad); font-size: var(--k-fs); }
+[data-theme="kontur"] .banner { padding: 9px 11px; gap: 10px; font-size: var(--k-fs); }
+[data-theme="kontur"] .rate { gap: 3px; }
+[data-theme="kontur"] .rate svg { width: 11px; height: 11px; }
+[data-theme="kontur"] .bars i, [data-theme="kontur"] .hist i { opacity: 1; }
+[data-theme="kontur"] .hist { gap: 1px; height: 11px; }
+[data-theme="kontur"] .hist i { max-width: 4px; min-width: 2px; background: color-mix(in srgb, var(--k-ok) 70%, var(--k-window)); }
+[data-theme="kontur"] .hist i.f { background: var(--k-bad); }
+[data-theme="kontur"] .bars i { background: var(--k-hover); }
+[data-theme="kontur"] .bars i.on { background: var(--k-ok); }
+[data-theme="kontur"] .bars.warn i.on { background: var(--k-warn); }
+[data-theme="kontur"] .bars.bad i.on { background: var(--k-bad); }
+[data-theme="kontur"] .console { background-color: var(--k-well); color: var(--k-text); font-size: var(--k-fs); line-height: var(--k-lh-prose); padding: 9px 12px; }
+.kp-onyx[data-theme="kontur"] .console { font-family: var(--mono); }
+[data-theme="kontur"] .watchdog summary { color: var(--k-dim); }
+[data-theme="kontur"] details > summary { cursor: pointer; }
+
+/* ------------------------------------------------------------------ charts */
+
+[data-theme="kontur"] .gridline { stroke: var(--k-sep); shape-rendering: crispEdges; }
+[data-theme="kontur"] .chart svg line { shape-rendering: crispEdges; }
+[data-theme="kontur"] .chart svg path[fill="none"] { stroke-width: 1.5px; stroke-linejoin: miter; }
+[data-theme="kontur"] .chart span, [data-theme="kontur"] .axis { color: var(--k-text3) !important; font-family: var(--k-font); }
+[data-theme="kontur"] .chart .tip { padding: 7px 9px; color: var(--k-text); line-height: var(--k-lh-prose); transform: translate(round(-50%, 1px), round(-110%, 1px)); }
+[data-theme="kontur"] .chart .tip i { width: 7px !important; height: 7px !important; outline: 1px solid var(--k-ink); }
+[data-theme="kontur"] .legend { gap: 12px; font-size: var(--k-fs); color: var(--k-dim); }
+[data-theme="kontur"] .legend i { width: 7px; height: 7px; margin-right: 6px; outline: 1px solid var(--k-ink); vertical-align: 1px; }
+
+/* ------------------------------------------------------------------ drawer, dialogs, toast, login */
+
+[data-theme="kontur"] .scrim, [data-theme="kontur"] .modal-wrap { background: rgba(0, 0, 0, .6); animation: k-fade .12s; }
+[data-theme="kontur"] .drawer { top: var(--k-gap); right: var(--k-gap); bottom: var(--k-gap); width: min(620px, calc(100vw - 12px)); animation: k-fade .12s; }
+[data-theme="kontur"] .drawer-h { padding: 10px 12px 9px; gap: 10px; border-bottom: 1px solid var(--k-sep); margin: 0 2px; }
+[data-theme="kontur"] .drawer-h :is(h2, h3) { font-size: var(--k-fs); font-weight: 400; line-height: var(--k-lh); }
+[data-theme="kontur"] .drawer-b { padding: 10px 12px 24px; gap: var(--k-gap); margin: 0 2px 2px; }
+[data-theme="kontur"] .modal { padding: 12px; gap: 10px; }
+[data-theme="kontur"] .modal :is(h2, h3) { font-size: var(--k-fs); font-weight: 400; margin: 2px 0 0; }
+[data-theme="kontur"] .toast { left: 0; right: 0; width: max-content; max-width: calc(100% - 24px); margin: 0 auto; transform: none; padding: 9px 12px; font-size: var(--k-fs); animation: k-fade .12s; }
+[data-theme="kontur"] .login { background: none; }
+[data-theme="kontur"] .login form { width: min(360px, 100%); padding: 16px 14px 14px; gap: 12px; }
+[data-theme="kontur"] .login h2 { font-size: var(--k-fs); font-weight: 400; color: var(--k-accent); line-height: var(--k-lh); margin: 0 0 6px; }
+[data-theme="kontur"] .login label { color: var(--k-dim); font-weight: 400; font-size: var(--k-fs); gap: 6px; line-height: var(--k-lh); }
+[data-theme="kontur"] .login .brand-mark { width: 29px !important; height: 29px !important; }
+[data-theme="kontur"] .login .btn.primary { height: var(--k-ctl); padding: 0 10px !important; }
+@keyframes k-fade { from { opacity: 0; } }
+
+/* ------------------------------------------------------------------ topology, switch ports, pan/zoom */
+
+[data-theme="kontur"] .tnode { padding: 10px 12px; gap: 10px; }
+[data-theme="kontur"] .tic { width: 29px; height: 29px; background: var(--k-well); color: var(--k-accent); outline: 1px solid var(--k-ink); border: 1px solid var(--k-line); }
+[data-theme="kontur"] .tic svg { width: 15px; height: 15px; }
+[data-theme="kontur"] .tconn, [data-theme="kontur"] .tbus { width: 1px; background: var(--k-linehi); }
+[data-theme="kontur"] .tconn span { color: var(--k-text3); left: 10px; transform: none; top: 12px; }
+[data-theme="kontur"] .tcols { border-top: 1px solid var(--k-linehi); gap: var(--k-gap); }
+[data-theme="kontur"] .tcol { padding: 9px; gap: 4px; transition: none; }
+[data-theme="kontur"] .tsub { border-left: 1px solid var(--k-line); }
+[data-theme="kontur"] .tdev { padding: 4px 6px; gap: 7px; font-size: var(--k-fs); }
+[data-theme="kontur"] .tdev .dev-ic { width: 21px; height: 21px; }
+[data-theme="kontur"] .tdev .dev-ic svg { width: 13px; height: 13px; }
+[data-theme="kontur"] .tmini { padding: 3px 7px 3px 3px; gap: 5px; font-size: var(--k-fs); }
+[data-theme="kontur"] .tmini .dev-ic { width: 17px; height: 17px; }
+[data-theme="kontur"] .tmini .dev-ic svg { width: 11px; height: 11px; }
+[data-theme="kontur"] .tmore { color: var(--k-accent); font-size: var(--k-fs); font-weight: 400; }
+[data-theme="kontur"] .tmore:hover { background: var(--k-hover); }
+[data-theme="kontur"] .tpanel { padding: 8px 10px; }
+[data-theme="kontur"] .tport { width: 31px; height: 31px; font-size: var(--k-fs); font-weight: 400; border: 0; color: var(--k-text3); --r-fill: var(--k-well); }
+[data-theme="kontur"] .tport i { font-size: var(--k-fs); font-weight: 400; margin-top: 2px; }
+.k-px[data-theme="kontur"] .tport.up { --r-fill: color-mix(in srgb, currentColor 16%, var(--k-well)); --r-line: color-mix(in srgb, currentColor 55%, var(--k-line)); }
+[data-theme="kontur"] .tport.sel { outline: 1px solid var(--k-text); outline-offset: 1px; }
+[data-theme="kontur"] .tport.uplink { background-image: none; }
+.k-px[data-theme="kontur"] .tport.uplink { --r-line: currentColor; }
+.k-px[data-theme="kontur"] .tport.known { --r-line: var(--k-dim); --r-img: repeating-linear-gradient(135deg, var(--k-well) 0 3px, var(--k-hover) 3px 6px); }
+[data-theme="kontur"] .tport.sfp { width: 37px; height: 29px; }
+[data-theme="kontur"] .pz { cursor: grab; }
+[data-theme="kontur"] .pz-ctl button { width: 31px; height: 31px; color: var(--k-dim); border: 0; }
+[data-theme="kontur"] .pz-ctl button svg { width: 15px; height: 15px; }
+[data-theme="kontur"] .pz-ctl { gap: 4px; right: 9px; bottom: 9px; }
+[data-theme="kontur"] .wifi-radio-card { padding: 10px; }
+
+/* ------------------------------------------------------------------ DNS flow (DnsFlow.tsx, dnsflow.css) */
+
+[data-theme="kontur"] .flow-bar { gap: 8px 12px; margin-bottom: 8px; }
+[data-theme="kontur"] .flow-legend { gap: 6px 12px; flex-wrap: wrap; min-width: 0; }
+[data-theme="kontur"] .legend { flex-wrap: wrap; row-gap: 4px; }
+[data-theme="kontur"] .flow-legend b { font-weight: 400; color: var(--k-dim); margin-left: 4px; }
+[data-theme="kontur"] .flow-note { color: var(--k-dim); font-size: var(--k-fs); margin-top: 8px; line-height: var(--k-lh-prose); }
+[data-theme="kontur"] .flow-stage { border: 0; }
+/* the two zones are group boxes with their title cut into the top line */
+[data-theme="kontur"] .fzone { border: 0; }
+[data-theme="kontur"] .fzone-l { top: 5px; left: 18px; padding: 0 4px; background: var(--k-well); color: var(--k-dim); font-weight: 400; font-size: var(--k-fs); line-height: var(--k-lh); }
+[data-theme="kontur"] .fzone-l.out { right: 18px; left: auto; }
+[data-theme="kontur"] .flow-stage.tall .fzone-l.out { top: calc(var(--split) + 3px); }
+/* stations: fixed whole-pixel boxes centred with margins instead of a half-percent transform */
+[data-theme="kontur"] .fnode {
+  transform: none; width: 126px; height: 83px; margin: -42px 0 0 -63px; padding: 9px 4px 0; gap: 2px; transition: opacity .15s;
+  font-size: var(--k-fs);
+}
+[data-theme="kontur"] .flow-stage.tall .fnode { width: 94px; height: 69px; margin: -35px 0 0 -47px; padding-inline: 3px; }
+[data-theme="kontur"] .flow-stage.persp .fnode { height: 83px; }
+[data-theme="kontur"] .fnode .dev-ic { width: 25px; height: 25px; margin-bottom: 3px; }
+[data-theme="kontur"] .fnode .dev-ic svg { width: 13px; height: 13px; }
+[data-theme="kontur"] .fnode b { font-weight: 400; font-size: var(--k-fs); line-height: var(--k-lh); color: var(--k-text); }
+[data-theme="kontur"] .fnode .sub { font-size: var(--k-fs); line-height: var(--k-lh); color: var(--k-text3); }
+[data-theme="kontur"] .fnode .m { font-size: var(--k-fs); line-height: var(--k-lh); min-height: 11px; color: var(--k-accent); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="kontur"] .fnode .st { top: 7px; right: 7px; width: 5px; height: 5px; }
+[data-theme="kontur"] .fnode > .badge { margin-top: 3px; font-size: var(--k-fs); padding: 2px 4px; }
+.k-px[data-theme="kontur"] .fnode.lv-meta { --r-line: color-mix(in srgb, var(--k-warn) 60%, var(--k-line)); --r-fill: color-mix(in srgb, var(--k-warn) 8%, var(--k-window)); }
+.k-px[data-theme="kontur"] .fnode.lv-content { --r-line: var(--k-acclo); --r-fill: color-mix(in srgb, var(--k-accent) 8%, var(--k-window)); }
+.k-px[data-theme="kontur"] .fnode.lv-full { --r-line: color-mix(in srgb, var(--k-bad) 60%, var(--k-line)); --r-fill: color-mix(in srgb, var(--k-bad) 8%, var(--k-window)); }
+[data-theme="kontur"] .fedge path { stroke: var(--k-linehi); stroke-linecap: butt; }
+[data-theme="kontur"] .fedge.sealed path:not(.tube) { stroke: color-mix(in srgb, var(--k-accent) 65%, var(--k-linehi)); }
+/* no soft halo around encrypted hops: the line colour and the capsule marks carry it */
+[data-theme="kontur"] .fedge path.tube { stroke-opacity: 0 !important; }
+[data-theme="kontur"] .fedge.idle path:not(.tube) { stroke-dasharray: 3 5; }
+[data-theme="kontur"] .fedge.aux path:not(.tube) { stroke-dasharray: 1 4; }
+[data-theme="kontur"] .miniflow::before { height: 1px; top: 8px; background: var(--k-linehi); }
+[data-theme="kontur"] .miniflow i { width: 9px; height: 9px; top: 4px; margin-left: -4px; background: var(--k-well); border: 1px solid var(--k-text3); outline: 1px solid var(--k-ink); }
+[data-theme="kontur"] .miniflow i.home { border-color: var(--k-ok); }
+[data-theme="kontur"] .miniflow b { width: 5px; height: 5px; top: 6px; }
+[data-theme="kontur"] .minilbl { font-size: var(--k-fs); color: var(--k-text3); }
+[data-theme="kontur"] .feed .li { padding: 6px 9px; font-size: var(--k-fs); }
+[data-theme="kontur"] .feed .li.new { animation: k-feedin .6s ease-out; }
+@keyframes k-feedin { from { background-color: var(--accent-soft); } }
+[data-theme="kontur"] .path { row-gap: 6px; }
+[data-theme="kontur"] .path .hop { padding: 4px 9px 4px 4px; gap: 7px; font-size: var(--k-fs); font-weight: 400; }
+[data-theme="kontur"] .path .hop .dev-ic { width: 25px; height: 25px; }
+[data-theme="kontur"] .path .hop small { font-size: var(--k-fs); color: var(--k-text3); font-weight: 400; margin-top: 2px; }
+[data-theme="kontur"] .path .ln { height: 1px; }
+[data-theme="kontur"] .chain-steps { gap: 6px; font-size: var(--k-fs); }
+[data-theme="kontur"] .ew-mode-text { font-size: var(--k-fs); color: var(--k-dim); line-height: var(--k-lh-prose); margin-bottom: 8px; }
+[data-theme="kontur"] .ew-stats { gap: var(--k-gap); margin-bottom: 8px; }
+[data-theme="kontur"] .ew-stat { padding: 8px 10px; font-size: var(--k-fs); row-gap: 4px; }
+[data-theme="kontur"] .ew-stat b { font-size: var(--k-fs2); line-height: var(--k-lh2); font-weight: 400; }
+.k-px[data-theme="kontur"] .ew-stat b { font-size: var(--k-fs2) !important; }
+[data-theme="kontur"] .ew-caption { padding: 8px 11px; font-size: var(--k-fs); line-height: var(--k-lh-prose); }
+[data-theme="kontur"] .ew-caption b { font-weight: 400; }
+.k-px[data-theme="kontur"] .ew-caption.bad { --r-line: color-mix(in srgb, var(--k-bad) 60%, var(--k-line)); }
+[data-theme="kontur"] .ew-list { border-top-color: var(--k-sep); margin-top: 8px; }
+[data-theme="kontur"] .ew-list-h { font-size: var(--k-fs); padding: 9px 0 4px; }
+
+/* ------------------------------------------------------------------ Einstellungen: Darstellung */
+
+[data-theme="kontur"] .look { gap: 10px; }
+[data-theme="kontur"] .look-pals { gap: var(--k-gap); }
+[data-theme="kontur"] .look-pal { padding: 8px 9px 9px; gap: 6px; color: var(--k-text); }
+[data-theme="kontur"] .look-pal.on .look-name { color: var(--k-accent); }
+[data-theme="kontur"] .look-name { font-size: var(--k-fs); font-weight: 400; line-height: var(--k-lh); }
+[data-theme="kontur"] .look-desc { font-size: var(--k-fs); color: var(--k-text3); line-height: var(--k-lh); }
+[data-theme="kontur"] .look-sw { height: 11px; outline: 1px solid var(--k-ink); }
+[data-theme="kontur"] .look-acc { gap: 8px; }
+[data-theme="kontur"] .look-presets { gap: 4px; }
+/* swatch: ink outline, line ring, the colour; 23px look, the row around it is the 29px target */
+[data-theme="kontur"] .look-preset { position: relative; width: 23px; height: 23px; border: 1px solid var(--k-ink); outline: 0; background: var(--sw); box-shadow: none; }
+[data-theme="kontur"] .look-preset::before { content: ""; position: absolute; inset: 0; border: 1px solid var(--k-line); }
+[data-theme="kontur"] .look-preset::after { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -3px; }
+[data-theme="kontur"] .look-preset.on::before { border-color: var(--k-text); }
+[data-theme="kontur"] .look-preset.on { outline: 1px solid var(--k-text); outline-offset: 1px; }
+
+/* ------------------------------------------------------------------ phone */
+
+@media (max-width: 1100px) {
+  [data-theme="kontur"] .shell { grid-template-columns: 55px minmax(0, 1fr); }
+  [data-theme="kontur"] .side { padding: 8px 6px; }
+  [data-theme="kontur"] .nav-item { justify-content: center; padding: 0; }
+  [data-theme="kontur"] .brand { justify-content: center; padding: 2px 0 10px; }
+}
+@media (max-width: 720px) {
+  [data-theme="kontur"] .shell { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 0; }
+  [data-theme="kontur"] .top { padding: 0 6px 0 10px; min-height: 41px; }
+  [data-theme="kontur"] .wm-tail { display: none; }
+  [data-theme="kontur"] .wanpill { gap: 0; padding: 0 6px; font-size: var(--k-fs); }
+  [data-theme="kontur"] .content { padding: var(--k-gap) var(--k-gap) 84px; }
+  /* phones: 41px touch rows */
+  [data-theme="kontur"] :is(.btn, .input, select, select.input, .nav-item, .icon-btn) { height: calc(var(--k-ctl) + 12px); }
+  [data-theme="kontur"] .card-h .act :is(.input, select), [data-theme="kontur"] .filters :is(.input, select) { height: calc(var(--k-ctl) + 12px); }
+  [data-theme="kontur"] .btn.sm, [data-theme="kontur"] .seg button { height: var(--k-ctl); }
+  [data-theme="kontur"] .btn.sm::after, [data-theme="kontur"] .seg button::after { top: -6px; bottom: -6px; }
+  [data-theme="kontur"] .li { min-height: 41px; }
+  [data-theme="kontur"] .login .btn.primary { height: calc(var(--k-ctl) + 12px); }
+  [data-theme="kontur"] .look-preset { width: 29px; height: 29px; }
+  [data-theme="kontur"] .look-preset::after { top: -6px; bottom: -6px; }
+  [data-theme="kontur"] input[type=color].look-color { height: 41px; width: 47px; }
+  [data-theme="kontur"] .tbl td { padding: 14px 9px 13px; }
+  [data-theme="kontur"] input[type=checkbox] { width: 17px; height: 17px; }
+  /* whole-pixel columns, so labels and the active bar sit on the grid */
+  [data-theme="kontur"] .mnav { padding: 2px 2px calc(2px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, round(down, calc((100vw - 4px) / 5), 2px)); justify-content: center; }
+  [data-theme="kontur"] .mnav button { height: 49px; padding: 9px 0 6px; gap: 6px; font-size: var(--k-fs); color: var(--k-tabdim); line-height: var(--k-lh); }
+  [data-theme="kontur"] .mnav button svg { width: 19px; height: 19px; }
+  [data-theme="kontur"] .mnav button.active { color: var(--k-accent); }
+  [data-theme="kontur"] .mnav button.active::before { content: ""; position: absolute; top: 2px; left: 50%; width: 22px; margin-left: -11px; height: 2px; background: var(--k-accent); }
+  [data-theme="kontur"] .msheet { left: var(--k-gap); right: var(--k-gap); bottom: var(--k-gap); padding: 12px 10px 10px; gap: 10px; animation: k-fade .12s; }
+  [data-theme="kontur"] .msheet .grab { display: none; }
+  [data-theme="kontur"] .msearch { height: 41px; padding: 0 12px; }
+  [data-theme="kontur"] .mgrid { gap: var(--k-gap); }
+  [data-theme="kontur"] .mitem { padding: 12px 4px 10px; gap: 7px; font-size: var(--k-fs); color: var(--k-dim); line-height: var(--k-lh); }
+  [data-theme="kontur"] .mitem svg { width: 19px; height: 19px; }
+  [data-theme="kontur"] .mitem.active { color: var(--k-accent); background-color: transparent; }
+  [data-theme="kontur"] .mitem .mcount { font-size: var(--k-fs); color: var(--k-text3); }
+  [data-theme="kontur"] .mfoot { font-size: var(--k-fs); color: var(--k-dim); }
+  [data-theme="kontur"] .drawer { top: 0; right: 0; bottom: 0; width: 100vw; }
+  [data-theme="kontur"] :is(.dns-kpis, .overview-kpis, .firewall-kpis) .card-h { padding: 2px 8px 0; }
+  [data-theme="kontur"] :is(.dns-kpis, .overview-kpis, .firewall-kpis) .card-b { padding: 7px; }
+  .k-px[data-theme="kontur"] :is(.dns-kpis, .overview-kpis, .firewall-kpis) .kpi .v { font-size: var(--k-fs2) !important; }
+  [data-theme="kontur"] .kv { grid-template-columns: 110px 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="kontur"] * { transition-duration: 0s !important; animation: none !important; }
+}
