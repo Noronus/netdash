@@ -3,7 +3,7 @@ import { Database, Globe, LifeBuoy, MonitorSmartphone, ScanSearch, Server, Shiel
 import { Badge, Card, Seg } from './ui'
 import {
   DnsFlowData, DnsKind, DnsQuery, Edge, KIND, KINDS, LEVEL, NodeId, Persp, dnsEdges, dnsNode, edgePath, edgeSealed,
-  isSpecial, layout, legendKinds, pathLabel, perspective, queryRoute, specialOf, splitPair,
+  isSpecial, layout, legendKinds, pathLabel, perspective, queryRoute, specialOf, splitPair, stageHeight,
 } from './dns-model'
 import './dnsflow.css'
 
@@ -368,7 +368,7 @@ export default function DnsFlow({ flow, deviceCount, onNode }: { flow: DnsFlowDa
           <Seg value={persp} onChange={setPersp} options={perspectiveChoices.map((k) => [k, perspective(k, flow).label] as [Persp, string])} /></div>
       </div>
       <div ref={stage} className={'flow-stage' + (size.tall ? ' tall' : '') + (on ? ' persp' : '')}
-        style={{ ['--split' as any]: zoneSplit * 100 + '%' }}>
+        style={{ ['--split' as any]: zoneSplit * 100 + '%', height: stageHeight(nodes, size.tall) }}>
         <div className="fzone" /><div className="fzone net" /><span className="fzone-l">Heimnetz</span><span className="fzone-l out">Internet</span>
         <svg ref={svg} viewBox={`0 0 ${size.w || 1} ${size.h || 1}`} aria-hidden="true">
           {size.w > 0 && edges.map(([a, b]: Edge) => {

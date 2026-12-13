@@ -140,17 +140,46 @@ export function splitPair(flow: DnsFlowData): [NodeId, NodeId] {
   return flow.localResolver ? ['resolver', 'internet'] : ['adguard', 'upstream']
 }
 
+/** rows of the wide layout: specials above the main line, the fallback below; only rows in use take space */
+export function wideRows(nodes: NodeId[]): { top: boolean; bottom: boolean; n: number } {
+  const top = nodes.some(isSpecial), bottom = nodes.includes('fallback')
+  return { top, bottom, n: 1 + (top ? 1 : 0) + (bottom ? 1 : 0) }
+}
+
+/** stage height in px: wide grows by rows, tall by the stations in the column */
+export function stageHeight(nodes: NodeId[], tall: boolean): number {
+  if (tall) return 120 + 130 * (nodes.filter((id) => id !== 'fallback' && !isSpecial(id)).length) + (nodes.some(isSpecial) || nodes.includes('fallback') ? 40 : 0)
+  return 70 + 130 * wideRows(nodes).n
+}
+
 /** node centres as fractions of the stage; "tall" is used below 760 px stage width */
 export function layout(nodes: NodeId[], tall: boolean, flow: DnsFlowData): Record<string, [number, number]> {
   const lr = flow.localResolver
-  const P: Record<string, [number, number]> = tall
-    ? { devices: [.5, .08], adguard: [.5, .3], resolver: [.5, .52], internet: [.5, .86], upstream: [.5, .72], fallback: [.18, .72] }
-    : { devices: [.09, .5], adguard: [.33, .5], resolver: [.56, .5], internet: [.87, .5], upstream: [.72, .5], fallback: [lr ? .56 : .72, .84] }
-  // specials: private ones on the home side, public ones on the internet side, in a row above the main line
   const sp = nodes.filter(isSpecial)
   const home = sp.filter((id) => specialOf(id, flow)?.private), out = sp.filter((id) => !specialOf(id, flow)?.private)
-  home.forEach((id, i) => { P[id] = tall ? [.18, .52 - i * .1] : [.33 + (i - (home.length - 1) / 2) * .16, .2] })
-  out.forEach((id, i) => { P[id] = tall ? [.82, .72 + i * .12] : [lr ? .87 : .9, out.length === 1 ? .22 : .2 + i * .15] })
+  if (tall) {
+    // main chain top to bottom, side stations next to the step they branch off
+    const chain = nodes.filter((id) => id !== 'fallback' && !isSpecial(id))
+    const P: Record<string, [number, number]> = {}
+    const top = 0.5 / (chain.length + .3)
+    chain.forEach((id, i) => { P[id] = [.5, top + i * ((1 - 2 * top) / Math.max(1, chain.length - 1))] })
+    const below = P[lr ? 'resolver' : 'upstream'] || P.adguard
+    if (nodes.includes('fallback')) P.fallback = [.18, below[1]]
+    home.forEach((id, i) => { P[id] = [.18, P.adguard[1] + .12 * (i + 1)] })
+    const outRow = P[lr ? 'internet' : 'upstream'] || below
+    out.forEach((id, i) => { P[id] = [.82, outRow[1] - .1 * i] })
+    return P
+  }
+  // even rows: margin for the zone labels at the top, the rest shared
+  const r = wideRows(nodes), H = stageHeight(nodes, false)
+  const y0 = 30 / H, step = (1 - y0 - 12 / H) / r.n
+  const yTop = y0 + step * .5, yMain = y0 + step * ((r.top ? 1 : 0) + .5), yBottom = y0 + step * (r.n - .5)
+  const P: Record<string, [number, number]> = {
+    devices: [.09, yMain], adguard: [.33, yMain], resolver: [.56, yMain], internet: [.87, yMain], upstream: [.72, yMain],
+    fallback: [lr ? .56 : .72, yBottom],
+  }
+  home.forEach((id, i) => { P[id] = [.33 + (i - (home.length - 1) / 2) * .16, yTop] })
+  out.forEach((id, i) => { P[id] = [lr ? .87 - i * .15 : .9 - i * .15, yTop] })
   return P
 }
 
