@@ -1,3 +1,4 @@
+import { SegRows } from '../components/SegRows'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Globe2, Map as MapIcon, RefreshCw, X } from 'lucide-react'
 import { Full } from '../api'
@@ -120,7 +121,7 @@ function GeoMain({ st, err, busy, download, setCfg }: { st: Status; err: string;
       </div>
       <Card title="Devices to countries" icon={<MapIcon size={16} />}
         act={<Seg<'24' | '168' | '720'> value={hours} onChange={setHours} options={[['24', '24 h'], ['168', '7 days'], ['720', '30 days']]} />}>
-        {sk.data ? <SankeyChart data={sk.data} onCountry={(cc) => cc !== 'other' && cc !== 'VPN' && setSel(cc)} /> : <div className="empty">Loading</div>}
+        {sk.data ? <DeviceCountries data={sk.data} onCountry={(cc) => cc !== 'other' && cc !== 'VPN' && setSel(cc)} /> : <div className="empty">Loading</div>}
         <div style={{ marginTop: 6 }}><Attr a={sk.data?.attribution} /></div>
       </Card>
       <Card title="Database" icon={<Download size={16} />}>
@@ -487,62 +488,24 @@ function draw(c: HTMLCanvasElement, s: St & { [k: string]: any }, ts: number) {
 
 // ---- sankey: devices -> countries ----------------------------------------------------------------------------
 
-function SankeyChart({ data, onCountry }: { data: Sankey; onCountry: (cc: string) => void }) {
-  const [hover, setHover] = useState<string | null>(null)
-  const L = data.devices, Rn = data.countries
-  const total = data.links.reduce((a, l) => a + l.up + l.down, 0)
-  if (!total) return <div className="empty">No traffic recorded in this period</div>
-  const W = 1000, padY = 8, gap = 6, minH = 16, nodeW = 12, xl = 250, xr = W - 250
-  const n = Math.max(L.length, Rn.length)
-  const H = Math.max(280, n * 30 + 2 * padY)
-  const stack = <T extends { total: number }>(items: T[]) => {
-    const avail = H - 2 * padY - gap * Math.max(items.length - 1, 0) - minH * items.length
-    const sum = items.reduce((a, i) => a + i.total, 0) || 1
-    let y = padY
-    return items.map((it) => { const hh = minH + (it.total / sum) * Math.max(avail, 0); const r = { ...it, y, h: hh }; y += hh + gap; return r })
+function DeviceCountries({ data, onCountry }: { data: Sankey; onCountry: (cc: string) => void }) {
+  // one row per device, split by the countries its traffic went to; the top countries get colours, the rest is grey
+  const top = data.countries.filter((c) => c.cc !== 'other').slice(0, 8)
+  const color = (cc: string) => {
+    const i = top.findIndex((c) => c.cc === cc)
+    return cc === 'VPN' ? '#8b93a7' : i >= 0 ? PALETTE[i % PALETTE.length] : 'var(--surface-3)'
   }
-  const ls = stack(L), rs = stack(Rn)
-  const lpos: Record<string, { y: number; h: number; total: number; off: number }> = {}
-  const rpos: Record<string, { y: number; h: number; total: number; off: number }> = {}
-  ls.forEach((n2) => { lpos[n2.mac] = { y: n2.y, h: n2.h, total: n2.total || 1, off: 0 } })
-  rs.forEach((n2) => { rpos[n2.cc] = { y: n2.y, h: n2.h, total: n2.total || 1, off: 0 } })
-  const color = (mac: string) => (mac === 'other' ? '#5b6577' : PALETTE[Math.max(0, L.findIndex((d) => d.mac === mac)) % PALETTE.length])
-  const rIdx = Object.fromEntries(Rn.map((c, i) => [c.cc, i]))
-  const lIdx = Object.fromEntries(L.map((c, i) => [c.mac, i]))
-  const links = [...data.links].sort((a, b) => (lIdx[a.mac] - lIdx[b.mac]) || (rIdx[a.cc] - rIdx[b.cc]))
-  const bands = links.map((l) => {
-    const v = l.up + l.down
-    const a = lpos[l.mac], b = rpos[l.cc]
-    if (!a || !b || !v) return null
-    const h0 = (v / a.total) * a.h, h1 = (v / b.total) * b.h
-    const y0 = a.y + a.off, y1 = b.y + b.off
-    a.off += h0; b.off += h1
-    return { l, v, y0, h0, y1, h1 }
-  }).filter(Boolean) as { l: Sankey['links'][0]; v: number; y0: number; h0: number; y1: number; h1: number }[]
-  const x0 = xl + nodeW, x1 = xr, cxm = (x0 + x1) / 2
-  const band = (y0: number, h0: number, y1: number, h1: number) =>
-    `M${x0},${y0} C${cxm},${y0} ${cxm},${y1} ${x1},${y1} L${x1},${y1 + h1} C${cxm},${y1 + h1} ${cxm},${y0 + h0} ${x0},${y0 + h0} Z`
-  return (
-    <div className="geo-sankey">
-      <svg viewBox={`0 0 ${W} ${H}`}>
-        {bands.map((b, i) => {
-          const key = b.l.mac + '>' + b.l.cc
-          const dim = hover && hover !== b.l.mac && hover !== b.l.cc
-          return <path key={i} d={band(b.y0, b.h0, b.y1, b.h1)} fill={color(b.l.mac)} opacity={dim ? 0.05 : hover ? 0.55 : 0.28}><title>{`${key.split('>')[0] === 'other' ? 'Other devices' : L.find((d) => d.mac === b.l.mac)?.name} to ${Rn.find((c) => c.cc === b.l.cc)?.name}: ${bytes(b.v)}`}</title></path>
-        })}
-        {ls.map((d) => (
-          <g key={d.mac} className="node" onMouseEnter={() => setHover(d.mac)} onMouseLeave={() => setHover(null)} onClick={() => openDev(d.mac)}>
-            <rect x={xl} y={d.y} width={nodeW} height={d.h} rx={3} fill={color(d.mac)} />
-            <text x={xl - 8} y={d.y + d.h / 2 + 4} textAnchor="end">{d.name.length > 26 ? d.name.slice(0, 25) + '…' : d.name} · {bytes(d.total)}</text>
-          </g>
-        ))}
-        {rs.map((c) => (
-          <g key={c.cc} className="node" onMouseEnter={() => setHover(c.cc)} onMouseLeave={() => setHover(null)} onClick={() => onCountry(c.cc)}>
-            <rect x={xr} y={c.y} width={nodeW} height={c.h} rx={3} fill="#8aa4d6" />
-            <text x={xr + nodeW + 8} y={c.y + c.h / 2 + 4}>{c.name} · {bytes(c.total)}</text>
-          </g>
-        ))}
-      </svg>
-    </div>
-  )
+  const legend = [...top.map((c) => ({ key: c.cc, label: c.name, color: color(c.cc), onClick: () => onCountry(c.cc) })),
+    { key: '_rest', label: 'Other countries', color: 'var(--surface-3)' }]
+  const rows = data.devices.map((d) => {
+    const per = new Map<string, number>()
+    for (const l of data.links) if (l.mac === d.mac) {
+      const k = top.some((c) => c.cc === l.cc) || l.cc === 'VPN' ? l.cc : '_rest'
+      per.set(k, (per.get(k) || 0) + l.up + l.down)
+    }
+    const name = (cc: string) => cc === '_rest' ? 'Other countries' : top.find((c) => c.cc === cc)?.name || cc
+    return { key: d.mac, label: d.name, onClick: d.mac !== 'other' ? () => openDev(d.mac) : undefined,
+      segs: [...per.entries()].sort((a, b) => b[1] - a[1]).map(([cc, v]) => ({ key: cc, v, color: color(cc), title: name(cc) })) }
+  })
+  return <SegRows rows={rows} legend={legend} fmt={bytes} empty="No traffic recorded yet" />
 }

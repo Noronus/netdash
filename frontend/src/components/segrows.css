@@ -1,0 +1,29 @@
+.sbar { display: flex; flex-direction: column; gap: 14px; }
+.sbar-track { display: flex; height: 22px; border-radius: 7px; overflow: hidden; gap: 2px; background: var(--surface-2); }
+.sbar-track > div { min-width: 3px; transition: filter .12s; }
+.sbar-track > div.click { cursor: pointer; }
+.sbar-track > div:hover { filter: brightness(1.15); }
+.sbar-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; font-size: 13px; }
+.sbar-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-width: 0; }
+.sbar-item.click { cursor: pointer; }
+.sbar-item i { width: 10px; height: 10px; border-radius: 3px; }
+.sbar-item .dim { font-size: 12px; }
+
+.segrows { display: flex; flex-direction: column; gap: 7px; }
+.segrows-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; margin-bottom: 6px; }
+.segrows-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); transition: opacity .12s; }
+.segrows-chip.click { cursor: pointer; }
+.segrows-chip.dim { opacity: .45; }
+.segrows-chip i { width: 9px; height: 9px; border-radius: 3px; }
+.segrow { display: grid; grid-template-columns: minmax(110px, 200px) minmax(0, 1fr) 84px; align-items: center; gap: 12px; font-size: 13px; padding: 2px 0; }
+.segrow.click { cursor: pointer; border-radius: 6px; }
+.segrow.click:hover { background: var(--surface); }
+.segrow-label { min-width: 0; }
+.segrow-track { height: 12px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.segrow-fill { display: flex; height: 100%; gap: 1px; border-radius: 4px; overflow: hidden; }
+.segrow-fill > div { min-width: 2px; transition: opacity .12s; }
+.segrow-val { text-align: right; color: var(--text-2); }
+@media (max-width: 600px) {
+  .segrow { grid-template-columns: minmax(0, 1fr) 70px; }
+  .segrow-track { grid-column: 1 / -1; order: 3; }
+}

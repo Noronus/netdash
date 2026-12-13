@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
-import { Activity, Eye, EyeOff, Gauge, Repeat, ShieldCheck, Waypoints } from 'lucide-react'
+import { Activity, Eye, EyeOff, Gauge, Repeat, ShieldCheck, Users, Waypoints } from 'lucide-react'
 import { Full, hideDomain } from '../api'
 import { go, openDevice } from '../App'
 import { AreaChart, Bars, Donut } from '../components/charts'
-import { ClientRef, DnsFlowChart, HBars, Heatmap, Legend, PALETTE } from '../components/DnsCharts'
+import { ShareBar, SegRows } from '../components/SegRows'
+import { ClientRef, HBars, Heatmap, Legend, PALETTE } from '../components/DnsCharts'
 import DomainList from '../components/DomainList'
 import AdguardSettings from '../components/AdguardSettings'
 import { Badge, Card, DevIcon, Seg, SrcError } from '../components/ui'
@@ -57,13 +58,10 @@ export default function Dns({ full, section }: { full: Full; section?: string })
   const logQ = sum(1), logB = sum(2), logC = sum(3), logE = sum(4)
   const timed = tl.filter((r) => r[5] != null && r[1] > 0)
   const logMs = timed.length ? timed.reduce((a, r) => a + (r[5] as number) * r[1], 0) / Math.max(timed.reduce((a, r) => a + r[1], 0), 1) : ag.avg_ms
-  // flow: top clients (rest grouped), outcomes
+  // top clients and query outcomes
   const cl = top?.clients || []
-  const flowClients = cl.slice(0, 8).map(([k, n]) => ({ ...ref(k), n }))
-  const rest = logQ - flowClients.reduce((a, c) => a + c.n, 0)
-  if (rest > 0) flowClients.push({ key: '_rest', label: `${Math.max(cl.length - 8, 0)}+ more`, n: rest })
   const ups = (st?.upstreams || []).filter(([u]) => u !== 'cache')
-  const outcomes = [
+  const outcomes: { label: string; n: number; color: string; sub?: string }[] = [
     { label: 'Blocked', n: logB, color: 'var(--bad)' },
     { label: 'Cache', n: logC, color: 'var(--ok)' },
     ...ups.slice(0, 4).map(([u, n, ms], i) => ({ label: upName(u), n, color: ['var(--accent)', '#6fd3ff', 'var(--violet)', '#ffb86c'][i], sub: ms != null ? `Ø ${ms} ms` : undefined })),
@@ -102,9 +100,19 @@ export default function Dns({ full, section }: { full: Full; section?: string })
       {(!flow || tab === 'stats') && <>
       {st && (
         <>
-          <Card title="Where queries go (24 h)" icon={<Waypoints size={16} />} act={<span className="dim" style={{ fontSize: 12 }}>Hover a stream, click a device</span>}>
-            <DnsFlowChart clients={flowClients} outcomes={outcomes} total={logQ} onClient={openRef} />
-          </Card>
+          <div className="grid">
+            <Card className="c12" title="Where queries go (24 h)" icon={<Waypoints size={16} />}>
+              <ShareBar fmt={num} parts={outcomes.map((o) => ({ key: o.label, label: o.sub ? `${o.label} (${o.sub})` : o.label, v: o.n, color: o.color }))} />
+            </Card>
+            <Card className="c12" title="Top clients (24 h)" icon={<Users size={16} />} act={<span className="dim" style={{ fontSize: 12 }}>Click a device</span>}>
+              <SegRows fmt={num} legend={[{ key: 'ok', label: 'Allowed', color: 'var(--accent)' }, { key: 'blocked', label: 'Blocked', color: 'var(--bad)' }]}
+                rows={cl.slice(0, 10).map(([k, n, b]) => {
+                  const r = ref(k)
+                  return { key: k, label: r.label, onClick: r.mac ? () => openRef(r) : undefined,
+                    segs: [{ key: 'ok', v: Math.max(0, n - (b || 0)), color: 'var(--accent)', title: 'Allowed' }, { key: 'blocked', v: b || 0, color: 'var(--bad)', title: 'Blocked' }] }
+                })} />
+            </Card>
+          </div>
           <div className="grid">
             <Card className="c8" title="History (10-minute steps)" icon={<Activity size={16} />}
               act={<div className="legend"><span><i style={{ background: 'var(--violet)' }} />Queries</span><span><i style={{ background: 'var(--ok)' }} />Cache</span><span><i style={{ background: 'var(--bad)' }} />Blocked</span></div>}>
