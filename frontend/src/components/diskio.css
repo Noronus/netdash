@@ -1,0 +1,24 @@
+.dio-disks { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.dio-disk { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface-2); }
+.dio-disk.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); }
+.dio-disk.warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--border)); }
+.dio-disk-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.dio-disk-h i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.dio-disk-h b { font-size: 14px; }
+.dio-wear { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.dio-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12.5px; }
+.dio-kv span { color: var(--text-3); }
+.dio-kv b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.dio-chart { margin-bottom: 14px; }
+.dio-cap { font-size: 12px; margin-bottom: 6px; }
+.dio-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+.dio-cols h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.dio-shares { display: flex; flex-direction: column; gap: 5px; }
+.dio-share { display: grid; grid-template-columns: minmax(90px, 40%) 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; }
+.dio-share .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+.dio-share .bar { height: 6px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
+.dio-share .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.dio-share .v { color: var(--text-2); font-variant-numeric: tabular-nums; min-width: 54px; text-align: right; }
+.dio-peaks td { padding: 5px 8px; cursor: default; }
+.dio-peaks tbody tr { cursor: default; }
+.dio-peaks .who { font-family: var(--mono); font-size: 12px; white-space: normal; }

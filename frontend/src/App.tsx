@@ -14,6 +14,7 @@ import WifiPage from './pages/Wifi'
 import Vpn from './pages/Vpn'
 import Services from './pages/Services'
 import Servers from './pages/Servers'
+import DiskIO from './components/DiskIO'
 import Dns from './pages/Dns'
 import Proxy from './pages/Proxy'
 import Settings from './pages/Settings'
@@ -137,7 +138,7 @@ export default function App() {
     case 'wifi': body = <WifiPage full={full} />; break
     case 'vpn': body = <Vpn full={full} />; break
     case 'services': body = <Services full={full} />; break
-    case 'servers': body = <><Servers full={full} cpuHist={s.cpuHist} /><div className="col" style={{ gap: 16, marginTop: 16 }}><PoolForecast full={full} /><ContainerWiring full={full} /></div></>; break
+    case 'servers': body = <><Servers full={full} cpuHist={s.cpuHist} /><div className="col" style={{ gap: 16, marginTop: 16 }}><DiskIO full={full} /><PoolForecast full={full} /><ContainerWiring full={full} /></div></>; break
     case 'dns': body = <Dns full={full} section={route.arg} />; break
     case 'proxy': body = <Proxy full={full} />; break
     case 'settings': body = <><Settings /><div className="col" style={{ gap: 16, marginTop: 16 }}><Card title="Notifications"><NotifySettings /></Card><Appearance /></div></>; break

@@ -39,6 +39,7 @@ MODULES = [
     "feat_geo",
     "feat_heat",
     "feat_timemachine",
+    "feat_diskio",
 ]
 
 
