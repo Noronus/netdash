@@ -6,7 +6,10 @@ import { AreaChart, Bars, Donut } from '../components/charts'
 import { ClientRef, DnsFlowChart, HBars, Heatmap, Legend, PALETTE } from '../components/DnsCharts'
 import DomainList from '../components/DomainList'
 import AdguardSettings from '../components/AdguardSettings'
-import { Badge, Card, DevIcon, SrcError } from '../components/ui'
+import { Badge, Card, DevIcon, Seg, SrcError } from '../components/ui'
+import DnsFlow, { DnsFeed } from '../components/DnsFlow'
+import { DnsNodeDrawer, DnsStations } from '../components/DnsPanels'
+import type { NodeId } from '../components/dns-model'
 import { clock, num, pct } from '../format'
 
 const QT_COLORS = ['#7aa2ff', '#a78bfa', '#2ec4a9', '#f5a524', '#ff7eb6', '#6fd3ff', '#c3e88d', '#9aa3b4']
@@ -22,7 +25,13 @@ const every = (n: number) => {
 }
 const upName = (u: string) => u === 'cache' ? 'Cache' : u.replace(/^(udp|tcp|tls|https|quic):\/\//, '').replace(/:53$/, '')
 
-export default function Dns({ full }: { full: Full }) {
+type Tab = 'live' | 'stats' | 'settings'
+const TABS: [Tab, string][] = [['live', 'Live'], ['stats', 'Statistik'], ['settings', 'Einstellungen']]
+
+export default function Dns({ full, section }: { full: Full; section?: string }) {
+  const flow = full.dns_flow
+  const tab: Tab = TABS.find(([id]) => id === section)?.[0] || (flow ? 'live' : 'stats')
+  const [node, setNode] = useState<NodeId | null>(null)
   const ag = full.adguard
   const top = full.dns_top
   const [showHidden, setShowHidden] = useState(false)
@@ -40,6 +49,7 @@ export default function Dns({ full }: { full: Full }) {
     return { key, label: d?.name || (key.startsWith("ip:") ? key.slice(3) : key), sub: d?.ip || undefined, mac: d?.mac }
   }
   const openRef = (r: ClientRef) => r.mac && openDevice(r.mac)
+  const nameOf = (q: { mac?: string | null; ip: string }) => (q.mac ? byMac.get(q.mac)?.name : undefined) || byIp.get(q.ip)?.name || (q.ip === '127.0.0.1' || q.ip === '::1' ? 'Firewall selbst' : q.ip)
   const st = top?.stats
   const tl = st?.timeline || []
   const sum = (i: number) => tl.reduce((a, r) => a + ((r[i] as number) || 0), 0)
@@ -71,7 +81,8 @@ export default function Dns({ full }: { full: Full }) {
   const hidden = top?.hidden || []
   return (
     <>
-      <div className="grid">
+      {flow && <Seg value={tab} options={TABS} onChange={(v) => go('dns', v)} />}
+      <div className="grid dns-kpis">
         <Card className="c2" title="Anfragen (24 Std)"><div className="kpi"><div className="v">{num(ag.queries)}</div><div className="s">{top ? num(top.unique) + ' Domains · ' + (logQ / 86400).toFixed(1) + '/s' : ''}</div></div></Card>
         <Card className="c2" title="Blockiert"><div className="kpi"><div className="v" style={{ color: 'var(--bad)' }}>{num(ag.blocked)}<small>{pct((100 * ag.blocked) / Math.max(ag.queries, 1), 1)}</small></div></div></Card>
         <Card className="c2" title="Aus dem Cache"><div className="kpi"><div className="v" style={{ color: 'var(--ok)' }}>{st ? pct((100 * logC) / Math.max(logQ, 1), 0) : '–'}</div><div className="s">{st ? num(logC) + ' Antworten' : ''}</div></div></Card>
@@ -79,6 +90,15 @@ export default function Dns({ full }: { full: Full }) {
         <Card className="c2" title="Fehler"><div className="kpi"><div className="v" style={{ color: logE ? 'var(--warn)' : undefined }}>{st ? num(logE) : '–'}</div><div className="s">NXDOMAIN, SERVFAIL, REFUSED</div></div></Card>
         <Card className="c2" title="Schutz" act={<Badge t={ag.protection ? 'ok' : 'warn'}>{ag.protection ? 'aktiv' : 'aus'}</Badge>}><div className="kpi"><div className="v" style={{ fontSize: 18 }}>AdGuard {ag.version}</div></div></Card>
       </div>
+      {flow && tab === 'live' && <>
+        <DnsFlow flow={flow} deviceCount={full.devices.filter((d) => d.online).length} onNode={setNode} />
+        <div className="grid">
+          <div className="c8 dns-feed-card"><DnsFeed flow={flow} onDevice={openDevice} nameOf={nameOf} /></div>
+          <div className="c4"><DnsStations flow={flow} select={setNode} /></div>
+        </div>
+      </>}
+      {node && flow && <DnsNodeDrawer flow={flow} node={node} close={() => setNode(null)} nameOf={nameOf} onDevice={(mac) => { setNode(null); openDevice(mac) }} />}
+      {(!flow || tab === 'stats') && <>
       {st && (
         <>
           <Card title="Wohin die Anfragen gehen (24 Std)" icon={<Waypoints size={16} />} act={<span className="dim" style={{ fontSize: 12 }}>Fahr über einen Strang, klick auf ein Gerät</span>}>
@@ -183,7 +203,8 @@ export default function Dns({ full }: { full: Full }) {
           })}</div>
         </Card>
       </div>
-      <AdguardSettings toast={say} />
+      </>}
+      {(!flow || tab === 'settings') && <AdguardSettings toast={say} />}
       {toast && <div className="toast">{toast}</div>}
     </>
   )

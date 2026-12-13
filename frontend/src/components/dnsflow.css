@@ -1,0 +1,103 @@
+/* ---- new: DNS flow append to frontend/src/styles.css ---- */
+.flow-bar { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.flow-bar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.flow-stage { position: relative; container-type: inline-size; height: 460px; border-radius: 14px; border: 1px solid var(--border-soft); background: var(--bg); overflow: hidden; --split: 52%; }
+.flow-stage.tall { height: 740px; }
+.flow-stage > svg, .flow-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fzone { position: absolute; border: 1px dashed var(--border); border-radius: 12px; background: color-mix(in srgb, var(--surface) 55%, transparent); inset: 10px calc(100% - var(--split)) 10px 10px; }
+.flow-stage.tall .fzone { inset: 10px 10px calc(100% - var(--split)) 10px; }
+.fzone.net { inset: 10px 10px 10px calc(var(--split) + 8px); background: color-mix(in srgb, var(--surface) 30%, transparent); }
+.flow-stage.tall .fzone.net { inset: calc(var(--split) + 8px) 10px 10px 10px; }
+.fzone-l { position: absolute; font-size: 10.5px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); top: 18px; left: 22px; }
+.fzone-l.out { left: auto; right: 22px; }
+.flow-stage.tall .fzone-l.out { top: calc(var(--split) + 9px); }
+/* edges: weight follows the live load (--heat 0..1), encrypted hops run inside a soft tube, unused ones are dashed */
+.fedge path { fill: none; stroke: color-mix(in srgb, var(--text-3) 70%, var(--surface-3)); stroke-width: calc(1.5px + var(--heat, 0) * 1.7px); stroke-opacity: calc(.5 + var(--heat, 0) * .5); stroke-linecap: round; transition: stroke-width .8s, stroke-opacity .8s, stroke .3s; }
+.fedge.sealed path:not(.tube) { stroke: color-mix(in srgb, var(--accent) 55%, var(--text-3)); }
+.fedge path.tube { stroke: var(--accent); stroke-opacity: calc(.07 + var(--heat, 0) * .09); stroke-width: 9px; }
+.fedge.idle path:not(.tube) { stroke-dasharray: 4 6; stroke-opacity: .45; }
+.fedge.idle path.tube { stroke-opacity: .04; }
+.fedge.aux path:not(.tube) { stroke-dasharray: 1.5 5; stroke-opacity: .55; }
+.fedge.lv-meta path:not(.tube) { stroke: var(--warn); stroke-width: 3px; stroke-opacity: 1; stroke-dasharray: none; }
+.fedge.lv-content path:not(.tube) { stroke: var(--accent); stroke-width: 3px; stroke-opacity: 1; stroke-dasharray: none; }
+.fedge.lv-full path:not(.tube) { stroke: var(--bad); stroke-width: 3px; stroke-opacity: 1; stroke-dasharray: none; }
+.flow-stage.persp .fedge path.tube { stroke-opacity: 0; }
+.fnode.idle { opacity: .62; }
+.fnode.idle:hover { opacity: 1; }
+.flow-legend { gap: 6px 14px; }
+.flow-persp { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: 100%; }
+.flow-legend b { margin-left: 4px; font-weight: 600; color: var(--text-2); font-size: 11.5px; }
+.fnode { position: absolute; transform: translate(-50%, -50%); width: clamp(104px, 13.4cqw, 140px); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 9px 6px 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); cursor: pointer; text-align: center; transition: border-color .15s, box-shadow .15s, opacity .2s, background .2s; }
+.flow-stage.tall .fnode { width: clamp(100px, 30cqw, 150px); }
+.fnode:hover { border-color: var(--surface-3); }
+.fnode .dev-ic { width: 28px; height: 28px; border-radius: 9px; margin-bottom: 4px; }
+.fnode b { font-size: 12.5px; font-weight: 650; letter-spacing: -0.005em; white-space: nowrap; }
+.fnode .sub { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.fnode .m { font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; min-height: 15px; }
+.flow-stage.tall .fnode .sub { display: none; }
+.fnode .st { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; box-shadow: none; }
+.fnode.lv-none { opacity: .5; }
+.fnode.lv-meta { border-color: color-mix(in srgb, var(--warn) 55%, var(--border)); background: color-mix(in srgb, var(--warn) 9%, var(--surface)); }
+.fnode.lv-content { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.fnode.lv-full { border-color: color-mix(in srgb, var(--bad) 55%, var(--border)); background: color-mix(in srgb, var(--bad) 9%, var(--surface)); }
+.fnode.viewer { opacity: 1; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+.fnode .lv { display: none; margin-top: 3px; font-size: 10.5px; padding: 1px 7px; }
+.flow-stage.persp .fnode .lv { display: inline-flex; }
+.flow-stage.persp .fnode .m, .flow-stage.persp .fnode .sub, .flow-stage.persp .fnode .st { display: none; }
+.flow-note { margin-top: 12px; font-size: 13px; color: var(--text-2); max-width: 90ch; }
+.flow-note b { color: var(--text); }
+.qm { display: inline-block; width: 12px; height: 12px; flex: none; vertical-align: -1px; }
+.feed { max-height: 430px; overflow-y: auto; }
+.feed .li { padding: 7px 16px; gap: 10px; font-size: 13px; }
+.feed .li.new { animation: feedin .9s ease-out; }
+@keyframes feedin { from { background: var(--accent-soft); } }
+.feed .t { width: 58px; font-size: 12px; } .feed .dv { width: 64px; font-weight: 600; } .feed .ms { width: 46px; text-align: right; } .feed .rs { width: 118px; }
+.feed .pth { width: 210px; font-size: 11.5px; }
+.miniflow { position: relative; height: 18px; margin: 10px 2px 4px; }
+.miniflow::before { content: ""; position: absolute; left: 4px; right: 4px; top: 8px; height: 2px; border-radius: 2px; background: var(--surface-3); }
+.miniflow i { position: absolute; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--text-3); margin-left: -5px; }
+.miniflow i.home { border-color: var(--ok); }
+.miniflow b { position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: mini 2.4s linear infinite; }
+.miniflow b:nth-of-type(2) { animation-delay: -.8s; background: var(--ok); animation-name: mini-short; }
+.miniflow b:nth-of-type(3) { animation-delay: -1.6s; }
+@keyframes mini { from { left: 0; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } to { left: calc(100% - 6px); opacity: 0; } }
+@keyframes mini-short { from { left: 0; opacity: 0; } 8% { opacity: 1; } 30% { left: 33%; opacity: 1; } 36%, to { left: 33%; opacity: 0; } }
+.minilbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-3); }
+.pm { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.pm th { text-align: left; font-weight: 600; font-size: 12px; color: var(--text-3); padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.pm td { padding: 9px 10px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+.pm tr:last-child td { border-bottom: 0; }
+.path { display: flex; align-items: center; gap: 0; flex-wrap: wrap; row-gap: 8px; }
+.path .hop { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 10px; background: var(--surface-2); font-size: 12.5px; font-weight: 600; }
+.path .hop .dev-ic { width: 26px; height: 26px; border-radius: 8px; }
+.path .ln { width: 22px; height: 2px; background: var(--violet); flex: none; }
+.path .hop small { display: block; font-weight: 500; font-size: 11px; color: var(--text-3); }
+@media (prefers-reduced-motion: reduce) { .miniflow b, .feed .li.new, .drawer, .scrim { animation: none; } .miniflow b { display: none; } .fedge path { transition: none; } }
+@media (max-width: 720px) { .card:has(#feed) .card-h { flex-wrap: wrap; } .card:has(#feed) .act { margin-left: 0; flex-wrap: wrap; } .pm td:first-child { white-space: nowrap; } .feed .rs { width: auto; } .feed .rs span { display: none; } .feed .dv { width: 54px; } .feed .t { width: 52px; } }
+/* level badge inside a station when rendered through <Badge> (DnsFlow.tsx) */
+.fnode > .badge { margin-top: 3px; font-size: 10.5px; padding: 1px 7px; }
+.fnode b, .fnode .sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.feed-search { min-width: 100px; width: 135px; }
+.dns-feed-card .card-h { flex-wrap: wrap; }
+.dns-feed-card .card-h .act { flex-wrap: wrap; }
+.feed .pth { width: min(130px, 20%); }
+.station-row { width: 100%; text-align: left; border: 0; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
+.station-row:hover { background: var(--surface-2); }
+.station-row .dim { font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .dns-feed-card .card-h .act { margin-left: 0; }
+  .flow-stage.tall .fnode { width: clamp(84px, 29cqw, 126px); padding: 7px 4px 6px; }
+  .flow-stage.tall .fnode .dev-ic { margin-bottom: 2px; }
+  .flow-stage.tall .fnode .m { font-size: 10.5px; }
+  .feed .li { gap: 6px; padding-inline: 10px; }
+  .pm th, .pm td { padding: 7px 5px; }
+  .path .ln { width: 12px; }
+}
+.chain-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 12.5px; }
+.chain-steps .chip { padding: 3px 10px; }
+.chain-tbl td.mono { font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .chain-tbl th:nth-child(3), .chain-tbl td:nth-child(3) { display: none; } }
+/* station log in the drawer: outcome as icon only, room for the device name */
+.drawer .feed { max-height: 520px; }
+.drawer .feed .rs { width: auto; } .drawer .feed .rs span:not(:first-child) { display: none; }
+.drawer .feed .dv { width: 92px; }

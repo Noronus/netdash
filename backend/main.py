@@ -201,6 +201,7 @@ class App:
         self.every("wireguard", 10, lambda: self._opn().collect_wireguard(), integ="opnsense")
         self.every("ifinfo", 60, lambda: self._opn().collect_slow(), integ="opnsense")
         self.every("dns_log", 5, self.adguard.collect_log)
+        self.every("dns_live", 2, self.adguard.collect_live, integ="adguard")
         self.every("adguard", 30, lambda: self.adguard.collect_api(), integ="adguard")
         self.every("gatus", 30, lambda: self.gatus.collect(), integ="gatus")
         self.every("unifi", 10, lambda: self.unifi.collect(), integ="unifi")
@@ -449,6 +450,7 @@ class App:
             "setup": {"opnsense_api": bool(self.opn)},
             "adguard": sec.get("adguard"),
             "dns_top": sec.get("dns_top"),
+            "dns_flow": self._dns_flow(),
             "interfaces": ifaces,
             "devices": devices,
             "pf_states": tr.get("states"),
@@ -467,6 +469,12 @@ class App:
             t.daemon = True
             t.start()
 
+    def _dns_flow(self):
+        try:
+            return self.adguard.flow(self.ifaces.own_ips) if self.adguard.bootstrapped else None
+        except Exception:
+            return None
+
     def build_fast(self):
         tr = self.state.get("traffic") or {}
         sysd = self.state.get("system") or {}
@@ -477,7 +485,16 @@ class App:
             "dev": {m: [r["up"], r["down"]] for m, r in (tr.get("devices") or {}).items()},
             "if": {n: [r["rx"], r["tx"]] for n, r in (tr.get("interfaces") or {}).items()},
             "cpu": sysd.get("cpu"),
+            "dns": self._dns_live(),
         }
+
+    def _dns_live(self):
+        """the newest queries for the live diagram (the client merges them by id)"""
+        if not self.adguard.bootstrapped:
+            return None
+        w = self.adguard.window()
+        return {"recent": self.adguard.live_snapshot(since=now() - 8), "win": w,
+                "qps": round(sum(w["counts"].values()) / max(1, w["s"]), 2)}
 
     def device_detail(self, mac):
         mac = mac.lower()

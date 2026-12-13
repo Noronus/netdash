@@ -113,17 +113,32 @@ def _rcode(answer):
         return None
 
 
+WIN = 600   # live window for rates in the flow diagram
+REWRITE_REASONS = {9, 10, 11}
+
+
+def _host(u):
+    """'udp://9.9.9.9:53' / 'tls://dns.quad9.net' / '192.168.1.1:54' -> host part"""
+    u = re.sub(r"^[a-z]+://", "", u or "").split("/")[0]
+    if u.startswith("["):
+        return u[1:u.find("]")]
+    return u.rsplit(":", 1)[0] if u.count(":") == 1 else u
+
+
 def _new_glob():
     # per hour: counters for the global DNS statistics
     return {"qt": collections.Counter(), "up": collections.Counter(), "up_ms": collections.Counter(),
             "reason": collections.Counter(), "rcode": collections.Counter(), "lat": [0] * (len(LAT_EDGES) + 1),
-            "pairs": collections.Counter(), "nx": collections.Counter()}
+            "pairs": collections.Counter(), "nx": collections.Counter(), "kind": collections.Counter()}
 
 
 def _ts(s):
-    # "2026-11-18T18:29:10.127228212+01:00" -> epoch (sub-second precision not needed)
+    # "2026-11-18T18:29:10.127228212+01:00" -> epoch with milliseconds (the live diagram replays in real spacing)
     try:
-        return datetime.datetime.fromisoformat(s[:19] + s[-6:]).timestamp()
+        t = datetime.datetime.fromisoformat(s[:19] + s[-6:]).timestamp()
+        if len(s) > 26 and s[19] == ".":
+            t += int(s[20:23]) / 1000
+        return t
     except Exception:
         return None
 
@@ -145,6 +160,12 @@ class AdGuard:
         self.hourly = collections.defaultdict(dict)   # key -> hour -> [q, b, Counter(domains), Counter(blocked)]
         self.slots = {}    # 10-min slot -> [q, blocked, cached, errors, elapsed_ms_sum, timed]
         self.glob = {}     # hour -> _new_glob()
+        self.live = collections.deque(maxlen=300)   # newest queries for the live flow diagram
+        self.win = collections.deque()               # (ts, kind, ms, target) of the last WIN seconds
+        self.qid = 0
+        self.live_t = 0
+        self.live_sig = set()
+        self.ups = {"upstream": [], "fallback": [], "mode": None, "fetched": 0}
         self.last_ts = self.db.kv_get("dns_last_ts", 0)
         self.pos = None
         self.bootstrapped = False
@@ -267,6 +288,171 @@ class AdGuard:
         elif cached:
             g["up"]["cache"] += 1
         g["pairs"][(key, dom)] += 1
+        kind, target = self._kind(blocked, cached, reason, e.get("Upstream") or "", bool(e.get("Answer")))
+        g["kind"][kind] += 1
+        # live view: from the API when it is configured (the file lags behind AdGuard's memory buffer)
+        if not self.cfg and ts > now() - WIN - 60:
+            self.qid += 1
+            self.live.append((self.qid, round(ts, 3), e.get("IP", ""), key, dom, e.get("QT") or "", kind, round(ms, 2),
+                              e.get("Upstream") or "", target, rc in (2, 5)))
+            self.win.append((ts, kind, ms, target, dom, key))
+
+    def _kind(self, blocked, cached, reason, upstream, answered):
+        """outcome of one query for the flow diagram: (kind, target)"""
+        if blocked:
+            return "blocked", None
+        if cached:
+            return "cache", None
+        if reason in REWRITE_REASONS or not upstream:
+            return "local", None
+        up = self.ups["upstream"]
+        if upstream in self.ups["fallback"] or _host(upstream) in {_host(u) for u in self.ups["fallback"]}:
+            return "fallback", None
+        if not up or upstream in up or _host(upstream) in {_host(u) for u in up}:
+            return "forwarded", None
+        return "special", _host(upstream)
+
+    def collect_live(self):
+        """newest queries from the AdGuard API, including the ones still in its memory buffer"""
+        if not self.cfg:
+            return
+        d = self.api("/control/querylog?limit=150")
+        rows = []
+        for e in d.get("data") or []:
+            ts = _ts(e.get("time", ""))
+            if ts is None:
+                continue
+            q = e.get("question") or {}
+            sig = (e.get("time"), e.get("client"), q.get("name"), q.get("type"))
+            if ts < self.live_t or (ts == self.live_t and sig in self.live_sig):
+                break   # newest first: everything from here on is known
+            rows.append((ts, sig, e, q))
+        if not rows:
+            return
+        top = rows[0][0]
+        self.live_sig = {r[1] for r in rows if r[0] == top} | (self.live_sig if top == self.live_t else set())
+        self.live_t = top
+        keys = {r[2].get("client") or "": None for r in rows}
+        for ip in keys:
+            keys[ip] = self._key(ip)   # takes the devices lock: not inside our own
+        with self.lock:
+            for ts, sig, e, q in reversed(rows):
+                reason = e.get("reason") or ""
+                blocked = reason.startswith("Filtered") and reason not in ("FilteredSafeSearch",)
+                rewrite = reason.startswith("Rewrite")
+                cached = bool(e.get("cached"))
+                up = e.get("upstream") or ""
+                kind, target = self._kind(blocked, cached, 9 if rewrite else 0, up, True)
+                try:
+                    ms = float(e.get("elapsedMs") or 0)
+                except ValueError:
+                    ms = 0.0
+                ip = e.get("client") or ""
+                key = keys[ip]
+                dom = (q.get("name") or "").rstrip(".")
+                self.qid += 1
+                self.live.append((self.qid, round(ts, 3), ip, key, dom, q.get("type") or "", kind, round(ms, 2), up, target,
+                                  e.get("status") in ("SERVFAIL", "REFUSED")))
+                self.win.append((ts, kind, ms, target, dom, key))
+
+    def fetch_upstreams(self):
+        """AdGuard's upstream configuration (default, fallback); refreshed with the API collector"""
+        try:
+            d = self.api("/control/dns_info")
+        except Exception:
+            return
+        def plain(lines):
+            # "[/domain/]upstream" lines are domain-specific: those upstreams show up as specials
+            return [u.strip() for u in lines or [] if u.strip() and not u.strip().startswith(("[", "#"))]
+        self.ups = {"upstream": plain(d.get("upstream_dns")), "fallback": plain(d.get("fallback_dns")),
+                    "mode": d.get("upstream_mode"), "fetched": now(),
+                    "private_ptr": d.get("use_private_ptr_resolvers"), "ptr": plain(d.get("local_ptr_upstreams"))}
+
+    def live_snapshot(self, since=None):
+        """newest queries (newest first) as dicts; only those after `since` if given"""
+        with self.lock:
+            rows = [r for r in self.live if since is None or r[1] > since]
+        names = ("id", "t", "ip", "mac", "domain", "type", "kind", "ms", "upstream", "target", "error")
+        out = []
+        for r in reversed(rows):
+            q = dict(zip(names, r))
+            if q["mac"].startswith("ip:"):
+                q["mac"] = None
+            if self.is_hidden(q["domain"]):
+                continue
+            out.append(q)
+        return out
+
+    def window(self):
+        """counts, rates and median times of the last WIN seconds"""
+        cut = now() - WIN
+        with self.lock:
+            while self.win and self.win[0][0] < cut:
+                self.win.popleft()
+            rows = list(self.win)
+        counts = collections.Counter(r[1] for r in rows)
+        targets = collections.Counter(r[3] for r in rows if r[3])
+        by = collections.defaultdict(list)
+        for r in rows:
+            by[r[1]].append(r[2])
+            if r[3]:
+                by[r[3]].append(r[2])
+        med = lambda v: round(sorted(v)[len(v) // 2], 1) if v else None
+        span = min(WIN, max(60, now() - rows[0][0])) if rows else WIN
+        return {"s": int(span), "counts": dict(counts), "targets": dict(targets), "ms": {k: med(v) for k, v in by.items()}}
+
+    def flow(self, own_ips=()):
+        """data for the live DNS flow diagram"""
+        w = self.window()
+        kinds = collections.Counter()
+        ptr_only = collections.defaultdict(lambda: [0, 0, collections.Counter(), collections.Counter()])  # target -> [n, ptr, domains, clients]
+        with self.lock:
+            for g in self.glob.values():
+                kinds.update(g["kind"])
+            for r in self.win:
+                if r[1] == "special" and r[3]:
+                    sp = ptr_only[r[3]]
+                    sp[0] += 1
+                    sp[1] += 1 if r[4].endswith((".in-addr.arpa", ".ip6.arpa")) else 0
+                    sp[2][r[4]] += 1
+                    sp[3][r[5]] += 1
+            win = list(self.win)
+            fwd_err = sum(1 for r in self.live if r[6] == "forwarded" and r[10] and r[1] > now() - WIN)
+        total = sum(kinds.values())
+        fwd = [t[2] for t in win if t[1] == "forwarded"]
+        allms = sorted(t[2] for t in win if t[1] != "blocked")
+        pct = lambda v, p: round(v[min(len(v) - 1, int(len(v) * p))], 1) if v else None
+        up = self.ups["upstream"]
+        own = set(own_ips) | {"127.0.0.1", "::1", "localhost"}
+        local_resolver = bool(up) and all(_host(u) in own for u in up)
+        resolver_name = "Unbound" if local_resolver and os.path.exists("/var/unbound/unbound.conf") else None
+        n = sum(w["counts"].values())
+        err = fwd_err
+        state = lambda bad: "bad" if bad > .2 else "warn" if bad > .03 else "ok"
+        specials = []
+        for tgt in sorted(set(list(ptr_only) + list(w["targets"]))):
+            sp = ptr_only.get(tgt) or [0, 0, collections.Counter(), collections.Counter()]
+            specials.append({"target": tgt, "count": w["targets"].get(tgt, 0), "ms": w["ms"].get(tgt),
+                             "ptr": bool(sp[0]) and sp[1] == sp[0], "domains": [d for d, _ in sp[2].most_common(4)],
+                             "clients": [c for c, _ in sp[3].most_common(4)], "private": tgt in own or tgt.startswith(("10.", "192.168.", "172.16.", "fd", "fe80"))})
+        return {
+            "recent": self.live_snapshot(),
+            "counts": dict(kinds),
+            "total": total,
+            "win": w,
+            "qps": round(n / max(1, w["s"]), 2),
+            "p50": pct(allms, .5), "p95": pct(allms, .95),
+            "upstreamP50": pct(sorted(fwd), .5), "upstreamP95": pct(sorted(fwd), .95),
+            "upstreams": up, "fallback": self.ups["fallback"], "mode": self.ups["mode"],
+            "localResolver": local_resolver, "resolverName": resolver_name,
+            "special": specials,
+            "hops": [
+                {"id": "adguard", "state": "ok" if n else "warn", "ms": w["ms"].get("cache"), "detail": "Cache-Antworten"},
+                {"id": "resolver" if local_resolver else "upstream", "state": state(err / max(1, w["counts"].get("forwarded", 0))),
+                 "ms": w["ms"].get("forwarded"), "detail": ", ".join(up) or "–"},
+            ] + [{"id": "sp:" + sp["target"], "state": "ok", "ms": sp["ms"], "detail": "Reverse-Lookups (PTR)" if sp["ptr"] else ", ".join(sp["domains"][:2])}
+                 for sp in specials],
+        }
 
     def _read_from(self, path, offset, persist):
         with open(path, "rb") as f:
@@ -308,6 +494,8 @@ class AdGuard:
 
     def _bootstrap(self):
         """only the last 24 h: the query log files can hold weeks (GBs)"""
+        if self.cfg and not self.ups["fetched"]:
+            self.fetch_upstreams()
         cur = os.path.join(self.QDIR, "querylog.json")
         old = cur + ".1"
         horizon = now() - 86400
@@ -518,6 +706,7 @@ class AdGuard:
             return
         st = self.api("/control/stats")
         status = self.api("/control/status")
+        self.fetch_upstreams()
         clients = self.api("/control/clients")
         self.state.put("adguard", {
             "protection": status.get("protection_enabled"),

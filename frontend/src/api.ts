@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { DnsFlowData, DnsQuery, DnsWindow } from './components/dns-model'
 
 /** detail statistics from the query log (last 24 h) */
 export type DnsStats = {
@@ -86,6 +87,7 @@ export type Full = {
     top_domains: [string, number][]; top_blocked: [string, number][]; top_clients: [string, number][]
   }
   dns_top?: { domains: [string, number][]; blocked: [string, number][]; clients: [string, number, number][]; unique: number; hidden: string[]; stats?: DnsStats }
+  dns_flow?: DnsFlowData | null
   switch?: SwitchInfo | null
   own_ips?: string[]
   vps_ifaces?: VpsIf[]
@@ -163,7 +165,8 @@ export async function api<T = any>(path: string, opts: RequestInit = {}): Promis
 let es: EventSource | null = null
 const HIST_MAX = 450
 
-function onFast(f: { t: number; dev: Record<string, [number, number]>; if: Record<string, [number, number]>; cpu: number | null; sw?: Record<string, [boolean, number | null]> }) {
+function onFast(f: { t: number; dev: Record<string, [number, number]>; if: Record<string, [number, number]>; cpu: number | null; sw?: Record<string, [boolean, number | null]>
+  dns?: { recent: DnsQuery[]; win: DnsWindow; qps: number } | null }) {
   const full = store.full
   if (!full) return
   const devices = full.devices.map((d) => {
@@ -185,7 +188,14 @@ function onFast(f: { t: number; dev: Record<string, [number, number]>; if: Recor
   if (sw && f.sw && sw.ports.some((p) => f.sw![p.name] && (f.sw![p.name][0] !== p.up || f.sw![p.name][1] !== p.speed))) {
     sw = { ...sw, ports: sw.ports.map((p) => (f.sw![p.name] ? { ...p, up: f.sw![p.name][0], speed: f.sw![p.name][1] } : p)) }
   }
-  set({ full: { ...full, devices, interfaces, switch: sw, system: full.system ? { ...full.system, cpu: f.cpu } : full.system }, ifHist, cpuHist })
+  // live DNS: the newest queries come with every fast tick, merged by id (the full update brings the last 300)
+  let dnsFlow = full.dns_flow
+  if (dnsFlow && f.dns) {
+    const known = new Set(dnsFlow.recent.map((q) => q.id))
+    const fresh = f.dns.recent.filter((q) => !known.has(q.id))
+    dnsFlow = { ...dnsFlow, win: f.dns.win, qps: f.dns.qps, recent: fresh.length ? fresh.concat(dnsFlow.recent).slice(0, 300) : dnsFlow.recent }
+  }
+  set({ full: { ...full, devices, interfaces, switch: sw, dns_flow: dnsFlow, system: full.system ? { ...full.system, cpu: f.cpu } : full.system }, ifHist, cpuHist })
 }
 
 export async function start() {

@@ -81,3 +81,11 @@ export function tone(v: number | null | undefined, warn: number, bad: number): '
 export function radio(r?: string): string {
   return r === 'na' ? '5 GHz' : r === 'ng' ? '2,4 GHz' : r === '6e' ? '6 GHz' : r || ''
 }
+
+/** milliseconds, one decimal */
+export function ms(v: number | string | null | undefined): string {
+  const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v
+  if (n == null || !isFinite(n)) return '–'
+  if (n > 0 && n < 0.1) return '< 0,1 ms'
+  return nf1.format(n) + ' ms'
+}

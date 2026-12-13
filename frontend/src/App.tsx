@@ -104,7 +104,7 @@ export default function App() {
     case 'vpn': body = <Vpn full={full} />; break
     case 'services': body = <Services full={full} />; break
     case 'servers': body = <Servers full={full} cpuHist={s.cpuHist} />; break
-    case 'dns': body = <Dns full={full} />; break
+    case 'dns': body = <Dns full={full} section={route.arg} />; break
     case 'proxy': body = <Proxy full={full} />; break
     case 'settings': body = <Settings />; break
     case 'firewall': body = <Firewall full={full} />; break

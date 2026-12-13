@@ -252,8 +252,52 @@ def build_full():
                     "blocked": [[d, n] for d, n in [("telemetry.example.com", 1880), ("ads.example.net", 1020), ("tracker.example.org", 640)]],
                     "clients": [[d["mac"], d["dns_q24"], d["dns_q24"] // 9] for d in sorted(devs, key=lambda d: -d["dns_q24"])[:10]], "unique": 1843, "hidden": [],
                     "stats": dns_stats(devs, t)},
+        "dns_flow": dns_flow(devs, t),
         "interfaces": ifs, "devices": devs, "pf_states": 1843,
     }
+
+
+DEMO_Q = {"id": 0, "recent": []}
+DEMO_DOMAINS = ["i.ytimg.com", "api.github.com", "www.wikipedia.org", "time.cloudflare.com", "updates.example.org",
+                "cdn.example.net", "push.example.net", "hub.example.org", "fonts.example.com"]
+
+
+def dns_live(devs, t):
+    """simulated live queries: a few per second, kept as the last 300"""
+    last = DEMO_Q["recent"][0]["t"] if DEMO_Q["recent"] else t - 20
+    n = int((t - last) * 4)
+    for k in range(min(n, 120)):
+        DEMO_Q["id"] += 1
+        r = random.random()
+        kind = "cache" if r < .45 else "forwarded" if r < .82 else "blocked" if r < .92 else "local" if r < .97 else "special"
+        d = random.choice(devs)
+        dom = ("telemetry.example.com" if kind == "blocked" else "%d.1.168.192.in-addr.arpa" % random.randint(2, 60) if kind == "special"
+               else "nas.home.example.com" if kind == "local" else random.choice(DEMO_DOMAINS))
+        DEMO_Q["recent"].insert(0, {"id": DEMO_Q["id"], "t": round(last + (k + random.random()) / 4, 3), "ip": d["ip"], "mac": d["mac"],
+                                    "domain": dom, "type": random.choice(["A", "AAAA", "HTTPS"]) if kind != "special" else "PTR",
+                                    "kind": kind, "ms": round(random.uniform(15, 90), 1) if kind in ("forwarded", "special") else 0.2,
+                                    "upstream": "192.168.1.1:54" if kind == "forwarded" else "9.9.9.9:53" if kind == "special" else "",
+                                    "target": "9.9.9.9" if kind == "special" else None, "error": False})
+    DEMO_Q["recent"] = DEMO_Q["recent"][:300]
+    counts = {}
+    for q in DEMO_Q["recent"]:
+        counts[q["kind"]] = counts.get(q["kind"], 0) + 1
+    span = max(60, t - DEMO_Q["recent"][-1]["t"]) if DEMO_Q["recent"] else 600
+    win = {"s": int(span), "counts": counts, "targets": {"9.9.9.9": counts.get("special", 0)},
+           "ms": {"forwarded": 41.5, "cache": 0.2, "special": 26.9, "9.9.9.9": 26.9, "local": 0.1, "blocked": 0.2}}
+    return win, round(len(DEMO_Q["recent"]) / span, 2)
+
+
+def dns_flow(devs, t):
+    win, qps = dns_live(devs, t)
+    return {"recent": DEMO_Q["recent"], "counts": {"forwarded": 22000, "cache": 26600, "blocked": 7311, "local": 3900, "special": 1500},
+            "total": 61311, "win": win, "qps": qps, "p50": 0.3, "p95": 120.0, "upstreamP50": 41.5, "upstreamP95": 210.0,
+            "upstreams": ["192.168.1.1:54"], "fallback": [], "mode": "load_balance", "localResolver": True, "resolverName": "Unbound",
+            "special": [{"target": "9.9.9.9", "count": win["targets"]["9.9.9.9"], "ms": 26.9, "ptr": True,
+                         "domains": ["12.1.168.192.in-addr.arpa"], "clients": [], "private": False}],
+            "hops": [{"id": "adguard", "state": "ok", "ms": 0.2, "detail": "Cache-Antworten"},
+                     {"id": "resolver", "state": "ok", "ms": 41.5, "detail": "192.168.1.1:54"},
+                     {"id": "sp:9.9.9.9", "state": "ok", "ms": 26.9, "detail": "Reverse-Lookups (PTR)"}]}
 
 
 def dns_stats(devs, t):
@@ -421,7 +465,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 else:
                     sw = {p["name"]: [p["up"], p["speed"]] for p in f["switch"]["ports"]}
                     ev, data = "fast", {"t": f["t"], "dev": {d["mac"]: [d["up"], d["down"]] for d in f["devices"]},
-                                        "if": {i["device"]: [i["rx"], i["tx"]] for i in f["interfaces"]}, "cpu": f["system"]["cpu"], "sw": sw}
+                                        "if": {i["device"]: [i["rx"], i["tx"]] for i in f["interfaces"]}, "cpu": f["system"]["cpu"], "sw": sw,
+                                        "dns": {"recent": [q for q in f["dns_flow"]["recent"] if q["t"] > f["t"] - 8],
+                                                "win": f["dns_flow"]["win"], "qps": f["dns_flow"]["qps"]}}
                 self.wfile.write(("event: %s\ndata: %s\n\n" % (ev, json.dumps(data))).encode())
                 self.wfile.flush()
                 tick += 1
