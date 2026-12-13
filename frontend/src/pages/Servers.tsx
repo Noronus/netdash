@@ -13,25 +13,25 @@ export default function Servers({ full, cpuHist }: { full: Full; cpuHist: [numbe
   return (
     <>
       <div className="grid">
-        <Card className="c6" title="OPNsense" icon={<Cpu size={16} />} act={sys && <span>läuft seit {dur(sys.uptime)}</span>}>
+        <Card className="c6" title="OPNsense" icon={<Cpu size={16} />} act={sys && <span>up for {dur(sys.uptime)}</span>}>
           {sys && (
             <div className="col" style={{ gap: 12 }}>
-              <div className="dim" style={{ fontSize: 12.5 }}>{sys.model} · {sys.cores} Kerne · FreeBSD {sys.os}</div>
+              <div className="dim" style={{ fontSize: 12.5 }}>{sys.model} · {sys.cores} cores · FreeBSD {sys.os}</div>
               <AreaChart h={120} fmt={(v) => pct(v)} series={[{ label: 'CPU', color: 'var(--accent)', data: cpuHist.length ? cpuHist : sys.cpu_hist }]} />
               <Row label="CPU" v={sys.cpu || 0} txt={pct(sys.cpu)} />
               <Row label="RAM" v={(100 * sys.mem_used) / sys.mem_total} txt={`${bytes(sys.mem_used)} / ${bytes(sys.mem_total)}`} />
-              <Row label="ZFS-Cache" v={(100 * sys.arc) / sys.mem_total} txt={bytes(sys.arc)} neutral />
+              <Row label="ZFS cache" v={(100 * sys.arc) / sys.mem_total} txt={bytes(sys.arc)} neutral />
               <Row label="Disk" v={(100 * sys.disk_used) / sys.disk_total} txt={`${bytes(sys.disk_used)} / ${bytes(sys.disk_total)}`} />
               <div className="row wrap dim" style={{ gap: 18, fontSize: 12.5 }}>
-                <span>Last {sys.load.map((l) => l.toFixed(2)).join(' · ')}</span>
+                <span>Load {sys.load.map((l) => l.toFixed(2)).join(' · ')}</span>
                 {sys.temps.map((t) => <span key={t.sensor}>{t.c.toFixed(1)} °C</span>)}
-                <span>{sys.pf_states} Firewall-States</span>
+                <span>{sys.pf_states} firewall states</span>
               </div>
             </div>
           )}
         </Card>
         <Card className="c6" title={un ? `Unraid · ${un.hostname}` : 'Unraid'} icon={<HardDrive size={16} />}
-          act={un && <><Badge t={un.array_state === 'STARTED' ? 'ok' : 'warn'}>{un.array_state}</Badge><span>seit {dur(Date.now() / 1000 - Date.parse(un.boot) / 1000)}</span></>}>
+          act={un && <><Badge t={un.array_state === 'STARTED' ? 'ok' : 'warn'}>{un.array_state}</Badge><span>up for {dur(Date.now() / 1000 - Date.parse(un.boot) / 1000)}</span></>}>
           <SrcError src={full.sources.unraid} label="Unraid" />
           {un && (
             <div className="col" style={{ gap: 12 }}>
@@ -39,7 +39,7 @@ export default function Servers({ full, cpuHist }: { full: Full; cpuHist: [numbe
               <Row label="CPU" v={un.cpu} txt={pct(un.cpu)} />
               <Row label="RAM" v={(100 * (un.mem.total - un.mem.available)) / un.mem.total} txt={`${bytes(un.mem.total - un.mem.available)} / ${bytes(un.mem.total)}`} />
               {un.mem.swapTotal > 0 && <Row label="Swap" v={(100 * un.mem.swapUsed) / un.mem.swapTotal} txt={`${bytes(un.mem.swapUsed)} / ${bytes(un.mem.swapTotal)}`} />}
-              <div className="row" style={{ marginTop: 4 }}><span className="dim grow" style={{ fontSize: 12, fontWeight: 600 }}>SPEICHER</span>{un.zfs && <button className="btn sm" onClick={() => setZfs(true)}><Database size={13} />ZFS-Datasets</button>}</div>
+              <div className="row" style={{ marginTop: 4 }}><span className="dim grow" style={{ fontSize: 12, fontWeight: 600 }}>STORAGE</span>{un.zfs && <button className="btn sm" onClick={() => setZfs(true)}><Database size={13} />ZFS datasets</button>}</div>
               {un.pools.map((p) => (
                 <div key={p.name} className="row">
                   <span style={{ width: 90 }} className="ell">{p.name}</span>
@@ -48,7 +48,7 @@ export default function Servers({ full, cpuHist }: { full: Full; cpuHist: [numbe
                       <div className="grow"><Meter value={p.fs_used || 0} max={p.fs_size} t={tone((100 * (p.fs_used || 0)) / p.fs_size, 80, 92)} /></div>
                       <span className="num dim" style={{ width: 150, textAlign: 'right', fontSize: 12.5 }}>{bytes((p.fs_used || 0) * 1024)} / {bytes(p.fs_size * 1024)}</span>
                     </>
-                  ) : <span className="dim grow" style={{ fontSize: 12.5 }}>Mitglied · {bytes(p.size * 1024)}</span>}
+                  ) : <span className="dim grow" style={{ fontSize: 12.5 }}>Member · {bytes(p.size * 1024)}</span>}
                   <span className="num" style={{ width: 52, textAlign: 'right', fontSize: 12.5, color: (p.temp || 0) > 50 ? 'var(--warn)' : 'var(--text-2)' }}>{p.temp != null ? p.temp + ' °C' : 'Standby'}</span>
                 </div>
               ))}
@@ -57,7 +57,7 @@ export default function Servers({ full, cpuHist }: { full: Full; cpuHist: [numbe
         </Card>
       </div>
       {un && (
-        <Card title={`Docker · ${un.containers.filter((c) => c.state === 'RUNNING').length}/${un.containers.length} laufen`} icon={<Box size={16} />}>
+        <Card title={`Docker · ${un.containers.filter((c) => c.state === 'RUNNING').length}/${un.containers.length} running`} icon={<Box size={16} />}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 8 }}>
             {[...un.containers].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING') || a.name.localeCompare(b.name)).map((c) => (
               <div key={c.name} className="row" style={{ padding: '8px 11px', borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--border-soft)' }}>

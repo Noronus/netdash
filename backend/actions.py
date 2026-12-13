@@ -8,7 +8,9 @@ import time
 BLOCK_ALIAS = "netdash_blocked"
 PRIVATE_ALIAS = "netdash_private"
 PRIVATE_NETS = "10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n100.64.0.0/10\nfc00::/7\nfe80::/10\nff00::/8"
-RULE_DESCR = "netdash: gesperrte Geräte nicht ins Internet"
+RULE_DESCR = "netdash: blocked devices not to the internet"
+# description used by older versions; still recognised so no duplicate rule is created
+RULE_DESCR_LEGACY = "netdash: gesperrte Ger\u00e4te nicht ins Internet"
 CRITICAL = {"nginx", "webgui", "lighttpd", "netbird", "dnsmasq", "AdGuardHome", "pf", "openssh", "unbound"}
 
 
@@ -24,15 +26,15 @@ class Actions:
     def _ok(self, r, what):
         if isinstance(r, dict) and r.get("result") == "failed":
             v = r.get("validations") or {}
-            raise ValueError("%s: %s" % (what, "; ".join("%s: %s" % (k.split(".")[-1], m) for k, m in v.items()) or "abgelehnt"))
+            raise ValueError("%s: %s" % (what, "; ".join("%s: %s" % (k.split(".")[-1], m) for k, m in v.items()) or "rejected"))
         return r
 
     # ------------------------------------------------------------ services
     def service(self, sid, action):
         if action not in ("start", "stop", "restart"):
-            raise ValueError("Aktion start, stop oder restart")
+            raise ValueError("Action must be start, stop or restart")
         if not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,80}", sid or ""):
-            raise ValueError("Ungültiger Dienst")
+            raise ValueError("Invalid service")
         name, _, ident = sid.partition("/")
         if name == "netdash":
             # restarting/stopping ourselves: answer first, then let configd do it from a separate session
@@ -50,7 +52,7 @@ class Actions:
         devs = self.app.state.get("devices", {}) or {}
         d = devs.get(mac.lower())
         if not d:
-            raise ValueError("Gerät unbekannt")
+            raise ValueError("Unknown device")
         return d
 
     def wol(self, mac):
@@ -58,7 +60,7 @@ class Actions:
         netif = d.get("netif") or d.get("last_if")
         info = self.app.ifaces.by_dev.get(netif or "")
         if not info:
-            raise ValueError("Netz des Geräts unbekannt, Wake-on-LAN braucht das Interface")
+            raise ValueError("Network of the device unknown, Wake-on-LAN needs the interface")
         r = self.opn.post("/api/wol/wol/set", {"wake": {"interface": info["ifname"], "mac": d["mac"]}})
         return {"ok": True, "interface": info["descr"], "result": r}
 
@@ -71,7 +73,7 @@ class Actions:
             if ip and ip not in ips:
                 ips.append(ip)
         if not ips:
-            raise ValueError("Keine IP-Adresse bekannt")
+            raise ValueError("No IP address known")
         tried = []
         for ip in ips[:4]:
             v6 = ":" in ip
@@ -101,7 +103,7 @@ class Actions:
         ipaddress.ip_address(ip)
         hostname = (hostname or "").strip().lower()
         if hostname and not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", hostname):
-            raise ValueError("Hostname: nur a-z, 0-9 und -")
+            raise ValueError("Hostname: only a-z, 0-9 and -")
         with self.lock:
             cur = next((h for h in self._hosts() if (h.get("hwaddr") or "").lower() == mac), None)
             body = {"host": {"host": hostname, "ip": ip, "hwaddr": mac, "descr": descr[:60]}}
@@ -118,7 +120,7 @@ class Actions:
         with self.lock:
             cur = next((h for h in self._hosts() if (h.get("hwaddr") or "").lower() == mac), None)
             if not cur:
-                raise ValueError("Kein statisches DHCP-Lease vorhanden")
+                raise ValueError("No static DHCP lease exists")
             self.opn.post("/api/dnsmasq/settings/del_host/" + cur["uuid"], {})
             self.opn.post("/api/dnsmasq/service/reconfigure", {}, timeout=60)
         self.app.devices.collect()
@@ -137,24 +139,24 @@ class Actions:
         if not self._alias(PRIVATE_ALIAS):
             self._ok(self.opn.post("/api/firewall/alias/add_item", {"alias": {
                 "enabled": "1", "name": PRIVATE_ALIAS, "type": "network", "content": PRIVATE_NETS,
-                "description": "netdash: private und lokale Netze"}}), "Alias")
+                "description": "netdash: private and local networks"}}), "Alias")
             changed = True
         if not self._alias(BLOCK_ALIAS):
             self._ok(self.opn.post("/api/firewall/alias/add_item", {"alias": {
                 "enabled": "1", "name": BLOCK_ALIAS, "type": "host", "content": "",
-                "description": "netdash: Geräte ohne Internet"}}), "Alias")
+                "description": "netdash: devices without internet"}}), "Alias")
             changed = True
         if changed:
             self.opn.post("/api/firewall/alias/reconfigure", {}, timeout=60)
         rules = self.opn.get("/api/firewall/filter/search_rule?rowCount=-1").get("rows", [])
-        if not any(r.get("description") == RULE_DESCR for r in rules):
+        if not any(r.get("description") in (RULE_DESCR, RULE_DESCR_LEGACY) for r in rules):
             internal = [i["ifname"] for d, i in self.app.ifaces.by_dev.items()
                         if d not in self.app.ifaces.wan_devs and i["ifname"] not in ("wireguard",)
                         and not d.startswith(("wg", "wt", "lo"))]
             self._ok(self.opn.post("/api/firewall/filter/add_rule", {"rule": {
                 "enabled": "1", "action": "block", "quick": "1", "interface": ",".join(internal), "direction": "in",
                 "ipprotocol": "inet46", "protocol": "any", "source_net": BLOCK_ALIAS, "destination_net": PRIVATE_ALIAS,
-                "destination_not": "1", "log": "1", "description": RULE_DESCR, "sequence": "1"}}), "Regel")
+                "destination_not": "1", "log": "1", "description": RULE_DESCR, "sequence": "1"}}), "Rule")
             self.opn.post("/api/firewall/filter/apply", {}, timeout=120)
 
     def blocked(self):
@@ -195,7 +197,7 @@ class Actions:
             uuid = self._alias(BLOCK_ALIAS)
             self._ok(self.opn.post("/api/firewall/alias/set_item/" + uuid, {"alias": {
                 "enabled": "1", "name": BLOCK_ALIAS, "type": "host", "content": "\n".join(sorted(want)),
-                "description": "netdash: Geräte ohne Internet"}}), "Alias")
+                "description": "netdash: devices without internet"}}), "Alias")
             self.opn.post("/api/firewall/alias/reconfigure", {}, timeout=60)
             for ip in want - cur:
                 subprocess.run(["pfctl", "-k", ip], capture_output=True, timeout=10)

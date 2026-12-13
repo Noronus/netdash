@@ -46,11 +46,11 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
 
 export const ICONS: Record<string, [React.ComponentType<any>, string]> = {
   phone: [Smartphone, 'Smartphone'], tablet: [Tablet, 'Tablet'], laptop: [Laptop, 'Laptop'], desktop: [Monitor, 'PC'],
-  tv: [Tv, 'TV / Streaming'], speaker: [Speaker, 'Lautsprecher'], printer: [Printer, 'Drucker'], camera: [Cctv, 'Kamera'],
+  tv: [Tv, 'TV / Streaming'], speaker: [Speaker, 'Speaker'], printer: [Printer, 'Printer'], camera: [Cctv, 'Camera'],
   server: [Server, 'Server'], nas: [HardDrive, 'NAS'], vm: [Box, 'VM / Container'], router: [Router, 'Router'],
-  ap: [Wifi, 'Access Point'], switch: [Network, 'Switch'], iot: [Cpu, 'Smart Home / IoT'], plug: [Plug, 'Steckdose'],
-  energy: [Gauge, 'Energiemessung'], solar: [Sun, 'Solar'], game: [Gamepad2, 'Konsole'], vr: [Glasses, 'VR'],
-  watch: [Watch, 'Uhr'], homeassistant: [House, 'Home Assistant'], unknown: [CircleHelp, 'Unbekannt'],
+  ap: [Wifi, 'Access Point'], switch: [Network, 'Switch'], iot: [Cpu, 'Smart Home / IoT'], plug: [Plug, 'Socket'],
+  energy: [Gauge, 'Energy meter'], solar: [Sun, 'Solar'], game: [Gamepad2, 'Console'], vr: [Glasses, 'VR'],
+  watch: [Watch, 'Watch'], homeassistant: [House, 'Home Assistant'], unknown: [CircleHelp, 'Unknown'],
 }
 
 export function DevIcon({ icon, on, size = 18, lg }: { icon?: string | null; on?: boolean; size?: number; lg?: boolean }) {
@@ -86,6 +86,6 @@ export function Hist({ h }: { h: boolean[] }) {
 
 export function SrcError({ src, label }: { src?: { ok: boolean; error?: string }; label: string }) {
   if (!src || src.ok) return null
-  const msg = src.error === 'not configured' ? 'nicht eingerichtet' : src.error
+  const msg = src.error === 'not configured' ? 'not set up' : src.error
   return <div className="src-err">⚠ {label}: {msg}</div>
 }

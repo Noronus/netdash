@@ -49,24 +49,24 @@ export function go(page: string, arg?: string, q?: string) {
 }
 
 const NAV: [string, string, React.ComponentType<any>][] = [
-  ['overview', 'Übersicht', LayoutDashboard],
-  ['devices', 'Geräte', MonitorSmartphone],
-  ['topology', 'Netzwerkplan', Workflow],
-  ['networks', 'Netzwerke', Network],
-  ['wifi', 'WLAN', Wifi],
+  ['overview', 'Overview', LayoutDashboard],
+  ['devices', 'Devices', MonitorSmartphone],
+  ['topology', 'Network map', Workflow],
+  ['networks', 'Networks', Network],
+  ['wifi', 'Wi-Fi', Wifi],
   ['firewall', 'Firewall', BrickWall],
-  ['vpsfw', 'Firewall-VPS', ShieldHalf],
+  ['vpsfw', 'VPS firewall', ShieldHalf],
   ['vpn', 'VPN', Waypoints],
-  ['services', 'Dienste', Activity],
+  ['services', 'Services', Activity],
   ['servers', 'Server', Server],
   ['dns', 'DNS', ShieldCheck],
   ['proxy', 'Reverse Proxy', ArrowLeftRight],
-  ['forwards', 'Portfreigaben', Share2],
-  ['diag', 'Diagnose', Stethoscope],
-  ['settings', 'Einstellungen', SettingsIcon],
+  ['forwards', 'Port forwards', Share2],
+  ['diag', 'Diagnostics', Stethoscope],
+  ['settings', 'Settings', SettingsIcon],
 ]
 
-const MNAV = 4 // pages directly in the phone bottom bar, the rest is under "Mehr"
+const MNAV = 4 // pages directly in the phone bottom bar, the rest is under "More"
 
 export function wanRates(full?: Full) {
   let rx = 0, tx = 0
@@ -86,7 +86,7 @@ export default function App() {
   }, [])
 
   if (s.auth === 'no') return <Login />
-  if (s.auth === 'unknown' || !s.full) return <div className="login"><div className="dim">Lade …</div></div>
+  if (s.auth === 'unknown' || !s.full) return <div className="login"><div className="dim">Loading…</div></div>
 
   const full = s.full
   const wan = wanRates(full)
@@ -94,7 +94,7 @@ export default function App() {
   const online = full.devices.filter((d) => d.online).length
   const problems = (full.gatus || []).filter((g) => g.ok === false).length +
     (full.services || []).filter((x) => !x.running).length
-  const title = NAV.find((n) => n[0] === page)?.[1] || 'Übersicht'
+  const title = NAV.find((n) => n[0] === page)?.[1] || 'Overview'
 
   let body: React.ReactNode
   switch (page) {
@@ -121,7 +121,7 @@ export default function App() {
       <aside className="side">
         <div className="brand">
           <span className="brand-mark"><Globe size={17} strokeWidth={2.2} /></span>
-          <span className="txt">Netzwerk<small>OPNsense · {full.system?.model?.split(' ')[1] || ''}</small></span>
+          <span className="txt">Network<small>OPNsense · {full.system?.model?.split(' ')[1] || ''}</small></span>
         </div>
         {NAV.map(([id, label, Ic]) => (
           <button key={id} className={'nav-item' + (page === id ? ' active' : '')} onClick={() => go(id)} title={label}>
@@ -132,8 +132,8 @@ export default function App() {
           </button>
         ))}
         <div className="side-foot">
-          <div className="row gap6"><span className={'dot ' + (s.connected ? 'ok' : 'warn')} /><span className="lbl">{s.connected ? 'Live' : 'Verbinde …'}</span></div>
-          <button className="nav-item" onClick={logout} title="Abmelden"><LogOut size={17} /><span className="lbl">{s.user} abmelden</span></button>
+          <div className="row gap6"><span className={'dot ' + (s.connected ? 'ok' : 'warn')} /><span className="lbl">{s.connected ? 'Live' : 'Connecting…'}</span></div>
+          <button className="nav-item" onClick={logout} title="Log out"><LogOut size={17} /><span className="lbl">Log out {s.user}</span></button>
         </div>
       </aside>
       <div className="main">
@@ -142,9 +142,9 @@ export default function App() {
           <div className="spacer" />
           <form className="search" onSubmit={(e) => { e.preventDefault(); go('devices', undefined, q) }}>
             <Search size={15} />
-            <input placeholder="Gerät, IP oder MAC suchen" value={q} onChange={(e) => { setQ(e.target.value); if (page === 'devices') go('devices', undefined, e.target.value) }} />
+            <input placeholder="Search device, IP or MAC" value={q} onChange={(e) => { setQ(e.target.value); if (page === 'devices') go('devices', undefined, e.target.value) }} />
           </form>
-          <div className="wanpill" title="Internet jetzt">
+          <div className="wanpill" title="Internet now">
             <span className="d">↓ {rate(wan.rx)}</span>
             <span className="u">↑ {rate(wan.tx)}</span>
           </div>
@@ -152,21 +152,21 @@ export default function App() {
         <main className="content">
           {full.setup && !full.setup.opnsense_api && page !== 'settings' && (
             <div className="src-err" style={{ cursor: 'pointer' }} onClick={() => go('settings')}>
-              Erster Schritt: OPNsense-API-Zugang einrichten. In der OPNsense unter System → Zugang → Benutzer einen API-Schlüssel
-              anlegen (Benutzer mit vollen Rechten) und unter Einstellungen → Integrationen → OPNsense-API eintragen. Ohne ihn fehlen
-              Dienste, Gateways, Firewall-Regeln und der Reverse Proxy.
+              First step: set up OPNsense API access. In OPNsense, create an API key under System → Access → Users
+              (user with full privileges) and enter it under Settings → Integrations → OPNsense API. Without it, services,
+              gateways, firewall rules and the reverse proxy are missing.
             </div>
           )}
           {body}
         </main>
       </div>
-      {/* phones: the sidebar is hidden, so the bottom bar has the first pages and "Mehr" has everything the sidebar has */}
+      {/* phones: the sidebar is hidden, so the bottom bar has the first pages and "More" has everything the sidebar has */}
       <nav className="mnav">
         {NAV.slice(0, MNAV).map(([id, label, Ic]) => (
           <button key={id} className={page === id && !more ? 'active' : ''} onClick={() => go(id)}><Ic size={20} />{label}</button>
         ))}
         <button className={more || !NAV.slice(0, MNAV).some((n) => n[0] === page) ? 'active' : ''} onClick={() => setMore(!more)}>
-          <Menu size={20} />Mehr{problems > 0 && <span className="mbadge">{problems}</span>}
+          <Menu size={20} />More{problems > 0 && <span className="mbadge">{problems}</span>}
         </button>
       </nav>
       {more && (
@@ -176,7 +176,7 @@ export default function App() {
             <div className="grab" />
             <form className="msearch" onSubmit={(e) => { e.preventDefault(); setMore(false); go('devices', undefined, q) }}>
               <Search size={15} />
-              <input placeholder="Gerät, IP oder MAC suchen" value={q} enterKeyHint="search" onChange={(e) => setQ(e.target.value)} />
+              <input placeholder="Search device, IP or MAC" value={q} enterKeyHint="search" onChange={(e) => setQ(e.target.value)} />
             </form>
             <div className="mgrid">
               {NAV.map(([id, label, Ic]) => (
@@ -190,8 +190,8 @@ export default function App() {
             </div>
             <div className="mfoot">
               <span className={'dot ' + (s.connected ? 'ok' : 'warn')} />
-              <span className="grow">{s.connected ? 'Live' : 'Verbinde …'} · {s.user}</span>
-              <button className="btn sm" onClick={logout}><LogOut size={14} />Abmelden</button>
+              <span className="grow">{s.connected ? 'Live' : 'Connecting…'} · {s.user}</span>
+              <button className="btn sm" onClick={logout}><LogOut size={14} />Log out</button>
             </div>
           </div>
         </>

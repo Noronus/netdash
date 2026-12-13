@@ -14,7 +14,7 @@ export function DnsFlowChart({ clients, outcomes, total, onClient }: {
 }) {
   const [hover, setHover] = useState<string | null>(null)
   const W = 1000, H = 360, padY = 10, nodeW = 14, gap = 8
-  if (!total) return <div className="empty">Noch keine Daten</div>
+  if (!total) return <div className="empty">No data yet</div>
   const colX = [230, 470, 690]
   const minH = 18
   const stack = <T extends { n: number }>(items: T[]) => {
@@ -99,7 +99,7 @@ export function DnsFlowChart({ clients, outcomes, total, onClient }: {
 export function Heatmap({ hours, rows, fmtHour, onRow }: {
   hours: number[]; rows: { ref: ClientRef; v: number[] }[]; fmtHour: (t: number) => string; onRow?: (r: ClientRef) => void
 }) {
-  if (!rows.length) return <div className="empty">Noch keine Daten</div>
+  if (!rows.length) return <div className="empty">No data yet</div>
   const max = Math.max(1, ...rows.flatMap((r) => r.v))
   const lv = (v: number) => (v ? 0.12 + 0.88 * (Math.log1p(v) / Math.log1p(max)) : 0)
   return (
@@ -108,7 +108,7 @@ export function Heatmap({ hours, rows, fmtHour, onRow }: {
         <div key={r.ref.key} className={'heat-row' + (r.ref.mac ? ' click' : '')} onClick={() => onRow?.(r.ref)}>
           <span className="heat-lbl ell" title={r.ref.label}>{r.ref.label}</span>
           {r.v.map((v, i) => (
-            <span key={i} className="heat-cell" title={`${r.ref.label} · ${fmtHour(hours[i])} Uhr: ${num(v)} Anfragen`}
+            <span key={i} className="heat-cell" title={`${r.ref.label} · ${fmtHour(hours[i])}: ${num(v)} queries`}
               style={{ background: v ? `color-mix(in srgb, var(--violet) ${Math.round(lv(v) * 100)}%, transparent)` : undefined }} />
           ))}
         </div>
@@ -125,7 +125,7 @@ export function Heatmap({ hours, rows, fmtHour, onRow }: {
 export function HBars({ rows, color = 'var(--accent)', total }: {
   rows: { label: React.ReactNode; n: number; sub?: React.ReactNode; color?: string; key?: string }[]; color?: string; total?: number
 }) {
-  if (!rows.length) return <div className="empty">Noch keine Daten</div>
+  if (!rows.length) return <div className="empty">No data yet</div>
   const max = Math.max(1, ...rows.map((r) => r.n))
   return (
     <div className="hbars">

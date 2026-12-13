@@ -51,7 +51,7 @@ export function AreaChart({ series, h: h0 = 220, fmt, xfmt = clock, grow }: { se
   const W = 1000
   const pad = { l: 0, r: 0, t: 10, b: 22 }
   const all = series.flatMap((s) => s.data)
-  if (all.length < 2) return <div ref={box} className={'empty' + (grow ? ' grow-box' : '')} style={{ minHeight: h0 }}>Sammle Daten …</div>
+  if (all.length < 2) return <div ref={box} className={'empty' + (grow ? ' grow-box' : '')} style={{ minHeight: h0 }}>Collecting data…</div>
   const x0 = Math.min(...all.map((p) => p[0]))
   const x1 = Math.max(...all.map((p) => p[0]))
   const ymax = niceMax(Math.max(...all.map((p) => p[1]), 1))
@@ -128,7 +128,7 @@ export function Bars({ data, h = 160, fmt, a, b }: {
   a: { color: string; label: string }; b?: { color: string; label: string }
 }) {
   const [hover, setHover] = useState<number | null>(null)
-  if (!data.length) return <div className="empty">Noch keine Daten</div>
+  if (!data.length) return <div className="empty">No data yet</div>
   const max = niceMax(Math.max(...data.map((d) => Math.max(d.a, d.b || 0)), 1))
   const n = data.length
   const showEvery = Math.ceil(n / 8)

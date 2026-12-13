@@ -32,17 +32,17 @@ def _rsa_b64(msg, mod_hex, e=0x10001):
 
 
 def _lang(v):
-    """"lang('port','txtMediaCopper',[2500])" -> "Kupfer 2500" style best-effort text"""
+    """"lang('port','txtMediaCopper',[2500])" -> "Copper 2500" style best-effort text"""
     if not isinstance(v, str) or not v.startswith("lang("):
         return v
     m = re.match(r"lang\('[^']*','([^']*)'(?:,\[([^\]]*)\])?\)", v)
     if not m:
         return v
     key, args = m.group(1), (m.group(2) or "")
-    table = {"txtMediaCopper": "Kupfer %sM", "txtMediaFiber": "Glasfaser %sM", "txtMediaGCopper": "Kupfer %sG",
-             "txtMediaGFiber": "Glasfaser %sG", "lblAuto": "Auto",
-             "txtDuplexFull": "Voll", "txtDuplexHalf": "Halb", "txtDisabled": "aus", "txtEnabled": "an",
-             "lblMacAddr": "MAC", "lblLocal": "lokal", "txtSysUptimeArg": "%s T %s Std %s Min"}
+    table = {"txtMediaCopper": "Copper %sM", "txtMediaFiber": "Fiber %sM", "txtMediaGCopper": "Copper %sG",
+             "txtMediaGFiber": "Fiber %sG", "lblAuto": "Auto",
+             "txtDuplexFull": "Full", "txtDuplexHalf": "Half", "txtDisabled": "off", "txtEnabled": "on",
+             "lblMacAddr": "MAC", "lblLocal": "local", "txtSysUptimeArg": "%s d %s h %s min"}
     fmt = table.get(key, key)
     parts = [a.strip().strip("'\"") for a in args.split(",")] if args else []
     try:
@@ -122,7 +122,7 @@ class Switch:
         for _ in range(10):
             st = self._get_raw("home_loginStatus").get("data", {})
             if st.get("status") == "fail":
-                raise PermissionError("Switch-Login abgelehnt")
+                raise PermissionError("Switch login rejected")
             if st.get("status") == "ok":
                 break
             # some firmwares stay in "authing" but already accept requests
@@ -164,18 +164,18 @@ class Switch:
         try:
             res = json.loads(raw)
         except ValueError:
-            raise RuntimeError("Switch-Antwort unlesbar: %s" % raw[:120])
+            raise RuntimeError("Switch response unreadable: %s" % raw[:120])
         if res.get("status") != "ok":
-            raise RuntimeError("Switch lehnt ab: %s" % (res.get("msg") or res.get("msgType")))
+            raise RuntimeError("Switch rejected: %s" % (res.get("msg") or res.get("msgType")))
         self.unsaved = True
         return res
 
     def set_port(self, name, descr, enabled, speed="auto", duplex="auto", flow="disable"):
         if not re.fullmatch(r"(MGE|TE|GE|XE)\d{1,2}", name or ""):
-            raise ValueError("Ungültiger Port")
+            raise ValueError("Invalid port")
         descr = (descr or "")[:32]
         if not re.fullmatch(r"[A-Za-z0-9 ._@()/+-]*", descr):
-            raise ValueError("Beschreibung: nur Buchstaben, Ziffern, Leerzeichen und . _ - ( ) / + @")
+            raise ValueError("Description: only letters, digits, spaces and . _ - ( ) / + @")
         f = {"portList": name, "descp": descr}
         if enabled:
             f["adminStatus"] = "on"
@@ -189,7 +189,7 @@ class Switch:
         for p in st.get("ports", []):
             if p["name"] == name:
                 return p["idx"]
-        raise ValueError("Port unbekannt")
+        raise ValueError("Unknown port")
 
     def vlan_info(self, name):
         idx = self._port_index(name)
@@ -203,14 +203,14 @@ class Switch:
     def set_vlans(self, name, untagged, tagged):
         info = self.vlan_info(name)
         if info["mode"] not in (1, 2):
-            raise ValueError("Port-Modus %s wird nicht unterstützt (nur Access/Trunk)" % info["mode"])
+            raise ValueError("Port mode %s is not supported (only access/trunk)" % info["mode"])
         allv = set(info["all"])
         untagged = int(untagged)
         tagged = sorted({int(t) for t in tagged} - {untagged})
         if untagged not in allv or any(t not in allv for t in tagged):
-            raise ValueError("VLAN existiert auf dem Switch nicht")
+            raise ValueError("VLAN does not exist on the switch")
         if info["mode"] == 1 and tagged:
-            raise ValueError("Access-Port kann keine tagged VLANs haben")
+            raise ValueError("An access port cannot have tagged VLANs")
         vals = ["%dUP" % untagged] + ["%dT" % t for t in tagged]
         form = [("port", str(self._port_index(name)))] + [("A", v) for v in vals]
         self._set_list("vlan_membershipEdit", form)
@@ -228,7 +228,7 @@ class Switch:
             with self.op.open(req, timeout=15) as r:
                 res = json.loads(r.read().decode("utf-8", "replace"))
         if res.get("status") != "ok":
-            raise RuntimeError("Switch lehnt ab: %s" % (res.get("msg") or res.get("msgType")))
+            raise RuntimeError("Switch rejected: %s" % (res.get("msg") or res.get("msgType")))
         self.unsaved = True
 
     def poll_links(self):

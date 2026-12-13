@@ -7,7 +7,7 @@ RULES = [
     ("router", r"router|fritz|avm audiovisuelles|opnsense|gateway|modem"),
     ("solar", r"opendtu|ahoy|hoymiles|inverter|wechselrichter|solar"),
     ("plug", r"shelly ?plug|shellyplus ?plug|tasmota|sonoff|steckdose|plug"),
-    ("energy", r"shellypro3em|shelly ?3em|\bem\b|zaehler|zähler|meter"),
+    ("energy", r"shellypro3em|shelly ?3em|\bem\b|zaehler|z\u00e4hler|meter"),
     ("phone", r"iphone|android|galaxy|pixel|\bs2\d|ultra|phone|oneplus|xiaomi|redmi|huawei|motorola|nokia"),
     ("tablet", r"ipad|tab\b|tablet|kindle"),
     ("laptop", r"macbook|laptop|thinkpad|notebook|xps|zenbook|surface"),

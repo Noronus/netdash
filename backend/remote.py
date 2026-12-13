@@ -477,10 +477,10 @@ class AdGuard:
             "resolverForward": self.resolver_forward() if local_resolver else None,
             "special": specials,
             "hops": [
-                {"id": "adguard", "state": "ok" if n else "warn", "ms": w["ms"].get("cache"), "detail": "Cache-Antworten"},
+                {"id": "adguard", "state": "ok" if n else "warn", "ms": w["ms"].get("cache"), "detail": "Cache answers"},
                 {"id": "resolver" if local_resolver else "upstream", "state": state(err / max(1, w["counts"].get("forwarded", 0))),
                  "ms": w["ms"].get("forwarded"), "detail": ", ".join(up) or "–"},
-            ] + [{"id": "sp:" + sp["target"], "state": "ok", "ms": sp["ms"], "detail": "Reverse-Lookups (PTR)" if sp["ptr"] else ", ".join(sp["domains"][:2])}
+            ] + [{"id": "sp:" + sp["target"], "state": "ok", "ms": sp["ms"], "detail": "Reverse lookups (PTR)" if sp["ptr"] else ", ".join(sp["domains"][:2])}
                  for sp in specials],
         }
 
@@ -698,13 +698,13 @@ class AdGuard:
     def set_filter(self, url, enabled):
         f = next((x for x in self.filtering()["filters"] if x["url"] == url), None)
         if not f:
-            raise ValueError("Filterliste unbekannt")
+            raise ValueError("Unknown filter list")
         self.post("/control/filtering/set_url", {"url": url, "whitelist": False,
                                                  "data": {"name": f["name"], "url": url, "enabled": bool(enabled)}})
 
     def add_filter(self, name, url):
         if not re.match(r"^https?://", url or ""):
-            raise ValueError("URL muss mit http(s):// beginnen")
+            raise ValueError("URL must start with http(s)://")
         self.post("/control/filtering/add_url", {"name": name[:60] or url, "url": url, "whitelist": False})
 
     def del_filter(self, url):
@@ -721,7 +721,7 @@ class AdGuard:
         """block: ||d^   allow: @@||d^$important   remove: drop both"""
         domain = (domain or "").strip().lower().rstrip(".")
         if not re.fullmatch(r"(\*\.)?[a-z0-9_.-]+\.[a-z0-9-]+", domain):
-            raise ValueError("Ungültige Domain")
+            raise ValueError("Invalid domain")
         d = domain[2:] if domain.startswith("*.") else domain
         block, allow = "||%s^" % d, "@@||%s^$important" % d
         rules = [r for r in self.filtering()["user_rules"] if r not in (block, allow, "@@||%s^" % d)]
@@ -867,7 +867,7 @@ class UniFi:
 
     def set_wlan(self, wid, fields):
         if not re.fullmatch(r"[0-9a-f]{24}", wid or ""):
-            raise ValueError("Ungültige WLAN-ID")
+            raise ValueError("Invalid WLAN ID")
         body = {}
         if "enabled" in fields:
             body["enabled"] = bool(fields["enabled"])
@@ -876,27 +876,27 @@ class UniFi:
         if fields.get("name"):
             n = str(fields["name"]).strip()
             if not 1 <= len(n.encode()) <= 32:
-                raise ValueError("SSID: 1 bis 32 Zeichen")
+                raise ValueError("SSID: 1 to 32 characters")
             body["name"] = n
         if fields.get("pass"):
             p = str(fields["pass"])
             if not 8 <= len(p) <= 63:
-                raise ValueError("WLAN-Passwort: 8 bis 63 Zeichen")
+                raise ValueError("WLAN password: 8 to 63 characters")
             body["x_passphrase"] = p
         if not body:
-            raise ValueError("Nichts zu ändern")
+            raise ValueError("Nothing to change")
         r = self.call("/api/s/%s/rest/wlanconf/%s" % (self.site, wid), method="PUT", data=body)
         if (r or {}).get("meta", {}).get("rc") != "ok":
             raise RuntimeError("UniFi: %s" % (r or {}).get("meta"))
 
     def sta_cmd(self, cmd, mac):
         if cmd not in ("kick-sta", "block-sta", "unblock-sta"):
-            raise ValueError("Unbekannter Befehl")
+            raise ValueError("Unknown command")
         return self.call("/api/s/%s/cmd/stamgr" % self.site, method="POST", data={"cmd": cmd, "mac": mac.lower()})
 
     def dev_cmd(self, cmd, mac):
         if cmd not in ("restart", "set-locate", "unset-locate"):
-            raise ValueError("Unbekannter Befehl")
+            raise ValueError("Unknown command")
         return self.call("/api/s/%s/cmd/devmgr" % self.site, method="POST", data={"cmd": cmd, "mac": mac.lower()})
 
     def blocked_clients(self):
@@ -1011,12 +1011,12 @@ class Unraid:
         if d and not force and time.time() - t < 60:
             return d
         if not os.path.exists(UNRAID_ZFS_KEY) or not self.host():
-            raise RuntimeError("ZFS-Zugang zu Unraid ist nicht eingerichtet")
+            raise RuntimeError("ZFS access to Unraid is not set up")
         p = subprocess.run(["ssh", "-i", UNRAID_ZFS_KEY, "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
                             "-o", "StrictHostKeyChecking=accept-new", "root@" + self.host(), "zfs"],
                            capture_output=True, text=True, timeout=25)
         if "---" not in p.stdout:
-            raise RuntimeError((p.stderr or "keine Antwort von Unraid").strip()[:200])
+            raise RuntimeError((p.stderr or "no answer from Unraid").strip()[:200])
         head, _, body = p.stdout.partition("---")
         pools = {}
         for ln in head.strip().splitlines():

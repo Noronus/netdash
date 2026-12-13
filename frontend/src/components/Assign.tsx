@@ -26,33 +26,33 @@ export default function AssignDialog({ d, full, onClose }: { d: Device; full: Fu
   return (
     <div className="modal-wrap" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="row"><b className="grow">Anschluss von {d.name} festlegen</b><button className="icon-btn" onClick={onClose}><X size={16} /></button></div>
-        <div className="dim" style={{ fontSize: 12.5 }}>Gilt immer, auch wenn das Gerät aus ist. Nur wenn der Switch oder UniFi das Gerät gerade live an einem anderen Anschluss sieht, wird dieser angezeigt.</div>
-        <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="radio" checked={kind === 'switch'} onChange={() => setKind('switch')} />Am Switch-Port</label>
+        <div className="row"><b className="grow">Set connection of {d.name}</b><button className="icon-btn" onClick={onClose}><X size={16} /></button></div>
+        <div className="dim" style={{ fontSize: 12.5 }}>Always applies, even when the device is off. Only if the switch or UniFi currently sees the device live on a different port is that one shown.</div>
+        <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="radio" checked={kind === 'switch'} onChange={() => setKind('switch')} />On a switch port</label>
         {kind === 'switch' && (
           <select className="input" value={port} onChange={(e) => setPort(e.target.value)}>
-            <option value="">– Port wählen –</option>
-            {ports.map((p) => <option key={p.name} value={p.name}>{p.name}{p.descr ? ' · ' + p.descr : ''}{p.up ? '' : ' (kein Link)'}</option>)}
+            <option value="">– Select port –</option>
+            {ports.map((p) => <option key={p.name} value={p.name}>{p.name}{p.descr ? ' · ' + p.descr : ''}{p.up ? '' : ' (no link)'}</option>)}
           </select>
         )}
-        <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="radio" checked={kind === 'via'} onChange={() => setKind('via')} />Hinter einem anderen Gerät (z. B. Mini-Switch, Server)</label>
+        <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="radio" checked={kind === 'via'} onChange={() => setKind('via')} />Behind another device (e.g. mini switch, server)</label>
         {kind === 'via' && (
           <select className="input" value={via} onChange={(e) => setVia(e.target.value)}>
-            <option value="">– Gerät wählen –</option>
+            <option value="">– Select device –</option>
             {hosts.map((h) => <option key={h.mac} value={h.mac}>{h.name} · {h.ip || h.mac}</option>)}
           </select>
         )}
-        <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="radio" checked={kind === 'firewall'} onChange={() => setKind('firewall')} />Direkt an der OPNsense</label>
+        <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="radio" checked={kind === 'firewall'} onChange={() => setKind('firewall')} />Directly on OPNsense</label>
         {kind === 'firewall' && (
           <select className="input" value={iface} onChange={(e) => setIface(e.target.value)}>
             {nets.map((i) => <option key={i.device} value={i.descr}>{i.descr}</option>)}
           </select>
         )}
-        {cur && <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="radio" checked={kind === 'none'} onChange={() => setKind('none')} />Zuweisung entfernen</label>}
+        {cur && <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="radio" checked={kind === 'none'} onChange={() => setKind('none')} />Remove assignment</label>}
         {err && <div className="err">{err}</div>}
         <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
-          <button className="btn ghost" onClick={onClose}>Abbrechen</button>
-          <button className="btn primary" disabled={busy || !ok} onClick={save}>Speichern</button>
+          <button className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy || !ok} onClick={save}>Save</button>
         </div>
       </div>
     </div>

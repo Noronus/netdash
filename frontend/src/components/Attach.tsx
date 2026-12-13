@@ -5,7 +5,7 @@ import { Signal } from './ui'
 
 export function speedLabel(s?: number | null) {
   if (!s) return ''
-  return s >= 1000 ? (s / 1000).toString().replace('.', ',') + 'G' : s + 'M'
+  return s >= 1000 ? (s / 1000).toString() + 'G' : s + 'M'
 }
 
 export function speedColor(s?: number | null) {
@@ -19,19 +19,19 @@ export function speedColor(s?: number | null) {
 /** short "where is it plugged in" cell */
 export default function AttachCell({ d, long }: { d: Device; long?: boolean }) {
   const a = d.attach
-  if (!a) return <span className="dim">{d.online ? 'unbekannt' : ''}</span>
+  if (!a) return <span className="dim">{d.online ? 'unknown' : ''}</span>
   if (a.kind === 'wifi') return (
-    <span className="row gap6" title={`${a.ssid} über ${a.ap}${a.port ? ' (Switch ' + a.port + ')' : ''}`}>
+    <span className="row gap6" title={`${a.ssid} via ${a.ap}${a.port ? ' (switch ' + a.port + ')' : ''}`}>
       <Signal dbm={d.wifi?.signal} /><span className="ell" style={{ maxWidth: long ? 300 : 150 }}>{a.ssid}{long && a.ap ? <span className="dim"> · {a.ap}</span> : null}</span>
     </span>
   )
   if (a.kind === 'switch') return (
-    <span className="row gap6" title={`${a.switch} Port ${a.port}${a.descr ? ' („' + a.descr + '“)' : ''}${a.via ? ' über ' + a.via : ''}${a.stale ? ' (zuletzt gesehen)' : ''}`}>
+    <span className="row gap6" title={`${a.switch} port ${a.port}${a.descr ? ' (“' + a.descr + '”)' : ''}${a.via ? ' via ' + a.via : ''}${a.stale ? ' (last seen)' : ''}`}>
       {a.via ? <Server size={14} className="dim" /> : <Cable size={14} className="dim" />}
-      <span>{a.via ? <>über <b style={{ fontWeight: 550 }}>{a.via}</b> · </> : null}{a.port}</span>
+      <span>{a.via ? <>via <b style={{ fontWeight: 550 }}>{a.via}</b> · </> : null}{a.port}</span>
       {a.speed ? <span className="badge" style={{ color: speedColor(a.speed), padding: '1px 6px' }}>{speedLabel(a.speed)}</span> : null}
-      {long && a.descr && !a.via ? <span className="dim">„{a.descr}“</span> : null}
-      {a.stale ? <span className="dim" style={{ fontSize: 11 }}>zuletzt</span> : null}
+      {long && a.descr && !a.via ? <span className="dim">“{a.descr}”</span> : null}
+      {a.stale ? <span className="dim" style={{ fontSize: 11 }}>last seen</span> : null}
     </span>
   )
   return <span className="row gap6 dim"><Router size={14} />OPNsense{a.iface ? ' · ' + a.iface : ''}</span>

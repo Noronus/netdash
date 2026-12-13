@@ -46,7 +46,7 @@ export default function DeviceDrawer({ mac, full, onClose }: { mac: string; full
   async function act(what: string, body: any, ok: string) {
     setBusyAct(what); setMsg('')
     try { await api('/api/device/' + mac + '/' + what, { method: 'POST', body: JSON.stringify(body) }); await refreshState(); reload(); setMsg(ok); setStaticForm(null) }
-    catch (e: any) { setMsg('Fehler: ' + e.message) } finally { setBusyAct('') }
+    catch (e: any) { setMsg('Error: ' + e.message) } finally { setBusyAct('') }
   }
   const dev = full.devices.find((d) => d.mac === mac) || det?.device
   const [zfs, setZfs] = useState(false)
@@ -80,13 +80,13 @@ export default function DeviceDrawer({ mac, full, onClose }: { mac: string; full
                 onKeyDown={(e) => e.key === 'Enter' && save()} />
             ) : (
               <div className="row"><b style={{ fontSize: 17 }} className="ell">{dev.name}</b>
-                <button className="icon-btn" title="Umbenennen" onClick={() => { setEdit(true); setName(dev.custom_name || ''); setIcon(dev.icon || null) }}><Pencil size={15} /></button></div>
+                <button className="icon-btn" title="Rename" onClick={() => { setEdit(true); setName(dev.custom_name || ''); setIcon(dev.icon || null) }}><Pencil size={15} /></button></div>
             )}
             <div className="row gap6 wrap">
               <Badge t={dev.online ? 'ok' : undefined}>{dev.online ? 'online' : 'offline'}</Badge>
-              {dev.blocked && <Badge t="bad">kein Internet</Badge>}
-              {upd.some((u) => u.update) && <Badge t="warn">Update verfügbar</Badge>}
-              {dev.link === 'wifi' && <Badge t="acc">WLAN</Badge>}
+              {dev.blocked && <Badge t="bad">no internet</Badge>}
+              {upd.some((u) => u.update) && <Badge t="warn">Update available</Badge>}
+              {dev.link === 'wifi' && <Badge t="acc">Wi-Fi</Badge>}
               {dev.link === 'wired' && <Badge>LAN</Badge>}
               {dev.network && <Badge>{dev.network}</Badge>}
               <span className="dim ell" style={{ fontSize: 12.5 }}>{dev.vendor}</span>
@@ -94,14 +94,14 @@ export default function DeviceDrawer({ mac, full, onClose }: { mac: string; full
           </div>
           {edit ? (
             <>
-              <button className="icon-btn" title="Speichern" onClick={save}><Check size={18} /></button>
-              <button className="icon-btn" title="Abbrechen" onClick={() => setEdit(false)}><X size={18} /></button>
+              <button className="icon-btn" title="Save" onClick={save}><Check size={18} /></button>
+              <button className="icon-btn" title="Cancel" onClick={() => setEdit(false)}><X size={18} /></button>
             </>
-          ) : <button className="icon-btn" onClick={onClose} title="Schließen"><X size={18} /></button>}
+          ) : <button className="icon-btn" onClick={onClose} title="Close"><X size={18} /></button>}
         </div>
         <div className="drawer-b">
           {edit && (
-            <Card title="Symbol">
+            <Card title="Icon">
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))', gap: 8 }}>
                 {Object.entries(ICONS).map(([k, [C, label]]) => (
                   <button key={k} className="btn" style={{ flexDirection: 'column', gap: 4, padding: 8, borderColor: (icon || dev.icon_auto) === k ? 'var(--accent)' : undefined }}
@@ -113,10 +113,10 @@ export default function DeviceDrawer({ mac, full, onClose }: { mac: string; full
             </Card>
           )}
           {edit && (
-            <Card title="Anschluss">
+            <Card title="Connection">
               <div className="row wrap" style={{ gap: 10 }}>
-                <span className="grow"><AttachCell d={dev} long />{dev.attach?.manual && <span className="dim" style={{ fontSize: 12 }}> · fest zugewiesen</span>}</span>
-                <button className="btn sm" onClick={() => setAssign(true)}><Cable size={13} />{dev.place ? 'Anschluss ändern' : 'Switch-Port fest zuweisen'}</button>
+                <span className="grow"><AttachCell d={dev} long />{dev.attach?.manual && <span className="dim" style={{ fontSize: 12 }}> · fixed assignment</span>}</span>
+                <button className="btn sm" onClick={() => setAssign(true)}><Cable size={13} />{dev.place ? 'Change connection' : 'Assign switch port'}</button>
               </div>
             </Card>
           )}
@@ -124,63 +124,63 @@ export default function DeviceDrawer({ mac, full, onClose }: { mac: string; full
 
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn sm" disabled={pinging || (!dev.ip && !dev.ipv4.length && !dev.ipv6.length)} onClick={ping}
-              title="3 Pings an das Gerät, um zu sehen, ob es genau jetzt erreichbar ist (manche Handys antworten im Ruhezustand nicht)">
-              <Radar size={13} />{pinging ? 'Ping läuft …' : 'Ping'}</button>
-            {isUnraid && <button className="btn sm primary" onClick={() => setZfs(true)}><Database size={13} />ZFS-Speicher</button>}
-            <button className="btn sm" disabled={!!busyAct} onClick={() => act('wol', {}, 'Magic Packet gesendet.')}><Power size={13} />Aufwecken (WoL)</button>
-            {dev.link !== 'wifi' && <button className="btn sm" onClick={() => setAssign(true)}><Cable size={13} />{dev.place ? 'Switch-Port ändern' : 'Switch-Port fest zuweisen'}</button>}
+              title="Sends 3 pings to the device to see whether it is reachable right now (some phones do not answer while idle)">
+              <Radar size={13} />{pinging ? 'Pinging …' : 'Ping'}</button>
+            {isUnraid && <button className="btn sm primary" onClick={() => setZfs(true)}><Database size={13} />ZFS storage</button>}
+            <button className="btn sm" disabled={!!busyAct} onClick={() => act('wol', {}, 'Magic packet sent.')}><Power size={13} />Wake (WoL)</button>
+            {dev.link !== 'wifi' && <button className="btn sm" onClick={() => setAssign(true)}><Cable size={13} />{dev.place ? 'Change switch port' : 'Assign switch port'}</button>}
             <button className={'btn sm' + (dev.blocked ? ' primary' : '')} disabled={!!busyAct}
-              onClick={() => (dev.blocked || confirm(`${dev.name} vom Internet trennen? Lokale Netze bleiben erreichbar.`)) && act('block', { on: !dev.blocked }, dev.blocked ? 'Internet wieder freigegeben.' : 'Internet gesperrt.')}>
-              <Ban size={13} />{dev.blocked ? 'Internet freigeben' : 'Internet sperren'}</button>
+              onClick={() => (dev.blocked || confirm(`Cut ${dev.name} off from the internet? Local networks stay reachable.`)) && act('block', { on: !dev.blocked }, dev.blocked ? 'Internet access restored.' : 'Internet access blocked.')}>
+              <Ban size={13} />{dev.blocked ? 'Allow internet' : 'Block internet'}</button>
             {dev.dhcp && <button className="btn sm" disabled={!!busyAct} onClick={() => setStaticForm({ ip: dev.ip || '', hostname: dev.hostname || dev.name.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '') })}>
-              <Pin size={13} />{dev.dhcp === 'static' ? 'Statisches DHCP-Lease ändern' : 'Statisches DHCP-Lease anlegen'}</button>}
-            {dev.link === 'wifi' && <button className="btn sm" disabled={!!busyAct} onClick={async () => { setBusyAct('wifi'); try { await api('/api/unifi/client', { method: 'POST', body: JSON.stringify({ cmd: 'kick-sta', mac }) }); setMsg('Vom WLAN getrennt, verbindet sich neu.') } catch (e: any) { setMsg('Fehler: ' + e.message) } finally { setBusyAct('') } }}>WLAN trennen</button>}
+              <Pin size={13} />{dev.dhcp === 'static' ? 'Edit static DHCP lease' : 'Create static DHCP lease'}</button>}
+            {dev.link === 'wifi' && <button className="btn sm" disabled={!!busyAct} onClick={async () => { setBusyAct('wifi'); try { await api('/api/unifi/client', { method: 'POST', body: JSON.stringify({ cmd: 'kick-sta', mac }) }); setMsg('Disconnected from Wi-Fi, will reconnect.') } catch (e: any) { setMsg('Error: ' + e.message) } finally { setBusyAct('') } }}>Disconnect Wi-Fi</button>}
             {(dev.link === 'wifi' || (full.wifi_blocked || []).includes(mac)) && <button className="btn sm" disabled={!!busyAct} onClick={async () => {
               const isB = (full.wifi_blocked || []).includes(mac)
-              if (!isB && !confirm(`${dev.name} im WLAN blockieren? Es kann sich dann gar nicht mehr verbinden.`)) return
-              setBusyAct('wifi'); try { await api('/api/unifi/client', { method: 'POST', body: JSON.stringify({ cmd: isB ? 'unblock-sta' : 'block-sta', mac }) }); await refreshState(); setMsg(isB ? 'WLAN-Sperre aufgehoben.' : 'Im WLAN blockiert.') } catch (e: any) { setMsg('Fehler: ' + e.message) } finally { setBusyAct('') } }}>
-              {(full.wifi_blocked || []).includes(mac) ? 'WLAN freigeben' : 'WLAN blockieren'}</button>}
-            {dev.dhcp === 'static' && <button className="btn sm ghost" disabled={!!busyAct} onClick={() => confirm('Statisches DHCP-Lease entfernen? Das Gerät bekommt dann wieder eine dynamische Adresse.') && act('static', { remove: true }, 'Statisches DHCP-Lease entfernt.')}>Lease entfernen</button>}
-            {busyAct && <span className="dim" style={{ fontSize: 12.5 }}>läuft …</span>}
-            {msg && <span style={{ fontSize: 12.5, color: msg.startsWith('Fehler') ? 'var(--bad)' : 'var(--ok)' }}>{msg}</span>}
+              if (!isB && !confirm(`Block ${dev.name} on Wi-Fi? It will not be able to connect at all.`)) return
+              setBusyAct('wifi'); try { await api('/api/unifi/client', { method: 'POST', body: JSON.stringify({ cmd: isB ? 'unblock-sta' : 'block-sta', mac }) }); await refreshState(); setMsg(isB ? 'Wi-Fi block lifted.' : 'Blocked on Wi-Fi.') } catch (e: any) { setMsg('Error: ' + e.message) } finally { setBusyAct('') } }}>
+              {(full.wifi_blocked || []).includes(mac) ? 'Unblock Wi-Fi' : 'Block Wi-Fi'}</button>}
+            {dev.dhcp === 'static' && <button className="btn sm ghost" disabled={!!busyAct} onClick={() => confirm('Remove the static DHCP lease? The device will get a dynamic address again.') && act('static', { remove: true }, 'Static DHCP lease removed.')}>Remove lease</button>}
+            {busyAct && <span className="dim" style={{ fontSize: 12.5 }}>working …</span>}
+            {msg && <span style={{ fontSize: 12.5, color: msg.startsWith('Error') ? 'var(--bad)' : 'var(--ok)' }}>{msg}</span>}
           </div>
           {pong && (
             <div className="row gap6" style={{ fontSize: 13, color: pong.ok ? 'var(--ok)' : 'var(--bad)' }}>
               <span className={'dot ' + (pong.ok ? 'ok' : 'bad')} />
-              {pong.error ? 'Ping fehlgeschlagen: ' + pong.error
-                : pong.ok ? <span>antwortet · {pong.received}/{pong.sent} Pakete{pong.ms != null ? ` · ${pong.ms.toFixed(1).replace('.', ',')} ms` : ''} <span className="dim mono">{pong.ip}</span></span>
-                  : <span>keine Antwort · 0/{pong.sent} Pakete <span className="dim mono">{pong.ip}</span>{dev.online ? <span className="dim"> · blockt evtl. Ping oder schläft</span> : null}</span>}
+              {pong.error ? 'Ping failed: ' + pong.error
+                : pong.ok ? <span>replied · {pong.received}/{pong.sent} packets{pong.ms != null ? ` · ${pong.ms.toFixed(1)} ms` : ''} <span className="dim mono">{pong.ip}</span></span>
+                  : <span>no reply · 0/{pong.sent} packets <span className="dim mono">{pong.ip}</span>{dev.online ? <span className="dim"> · may block ping or be asleep</span> : null}</span>}
             </div>
           )}
           {staticForm && (
             <div className="form">
               <div className="row" style={{ gap: 10 }}>
-                <label className="grow">IP-Adresse<input className="input mono" value={staticForm.ip} onChange={(e) => setStaticForm({ ...staticForm, ip: e.target.value.trim() })} /></label>
+                <label className="grow">IP address<input className="input mono" value={staticForm.ip} onChange={(e) => setStaticForm({ ...staticForm, ip: e.target.value.trim() })} /></label>
                 <label className="grow">Hostname<input className="input mono" value={staticForm.hostname} onChange={(e) => setStaticForm({ ...staticForm, hostname: e.target.value })} /></label>
               </div>
-              <div className="dim" style={{ fontSize: 12 }}>Statisches DHCP-Lease in dnsmasq: das Gerät (MAC {dev.mac}) bekommt per DHCP immer diese Adresse. Wirkt beim nächsten DHCP-Erneuern des Geräts.</div>
+              <div className="dim" style={{ fontSize: 12 }}>Static DHCP lease in dnsmasq: the device (MAC {dev.mac}) always gets this address via DHCP. Takes effect the next time the device renews its DHCP lease.</div>
               <div className="row" style={{ gap: 8 }}>
-                <button className="btn sm primary" disabled={!!busyAct} onClick={() => act('static', { ...staticForm, descr: dev.name }, 'Statisches DHCP-Lease gespeichert.')}>Speichern</button>
-                <button className="btn sm ghost" onClick={() => setStaticForm(null)}>Abbrechen</button>
+                <button className="btn sm primary" disabled={!!busyAct} onClick={() => act('static', { ...staticForm, descr: dev.name }, 'Static DHCP lease saved.')}>Save</button>
+                <button className="btn sm ghost" onClick={() => setStaticForm(null)}>Cancel</button>
               </div>
             </div>
           )}
 
           <div className="grid" style={{ gap: 10 }}>
-            <Card className="c6"><div className="kpi"><span className="dim">Jetzt</span><div className="row" style={{ gap: 14 }}><Rate v={dev.down} dir="d" /><Rate v={dev.up} dir="u" /></div><span className="dim" style={{ fontSize: 12 }}>{dev.conns} Verbindungen</span></div></Card>
-            <Card className="c6"><div className="kpi"><span className="dim">Heute / Monat</span><b className="num">{bytes(dev.today_down + dev.today_up)} <span className="dim">/ {bytes(dev.month_down + dev.month_up)}</span></b><span className="dim" style={{ fontSize: 12 }}>↓ {bytes(dev.today_down)} · ↑ {bytes(dev.today_up)} heute</span></div></Card>
+            <Card className="c6"><div className="kpi"><span className="dim">Now</span><div className="row" style={{ gap: 14 }}><Rate v={dev.down} dir="d" /><Rate v={dev.up} dir="u" /></div><span className="dim" style={{ fontSize: 12 }}>{dev.conns} connections</span></div></Card>
+            <Card className="c6"><div className="kpi"><span className="dim">Today / Month</span><b className="num">{bytes(dev.today_down + dev.today_up)} <span className="dim">/ {bytes(dev.month_down + dev.month_up)}</span></b><span className="dim" style={{ fontSize: 12 }}>↓ {bytes(dev.today_down)} · ↑ {bytes(dev.today_up)} today</span></div></Card>
           </div>
 
-          <Card title="Live (5 Min)" act={<div className="legend"><span><i style={{ background: 'var(--down)' }} />Download</span><span><i style={{ background: 'var(--up)' }} />Upload</span></div>}>
+          <Card title="Live (5 min)" act={<div className="legend"><span><i style={{ background: 'var(--down)' }} />Download</span><span><i style={{ background: 'var(--up)' }} />Upload</span></div>}>
             {live.length > 2 ? (
               <AreaChart h={150} fmt={rate} series={[
                 { label: 'Download', color: 'var(--down)', data: live.map((p) => [p[0], p[2]]) },
                 { label: 'Upload', color: 'var(--up)', data: live.map((p) => [p[0], p[1]]) },
               ]} />
-            ) : <div className="empty">Gerade kein Datenverkehr</div>}
+            ) : <div className="empty">No traffic right now</div>}
           </Card>
 
-          <Card title="Datenvolumen" act={<Seg value={range} onChange={setRange} options={[['48h', '48 Std'], ['30d', '30 Tage']]} />}>
+          <Card title="Data volume" act={<Seg value={range} onChange={setRange} options={[['48h', '48 h'], ['30d', '30 days']]} />}>
             {range === '48h' ? (
               <Bars h={150} fmt={bytes} a={{ color: 'var(--down)', label: 'Download' }} b={{ color: 'var(--up)', label: 'Upload' }}
                 data={slots(det?.hours || [], 3600, 48, 'hour').map((h) => ({ label: clock(h.t), title: day(h.t) + ' ' + clock(h.t), a: h.down, b: h.up }))} />
@@ -191,21 +191,21 @@ export default function DeviceDrawer({ mac, full, onClose }: { mac: string; full
           </Card>
 
           {upd.length > 0 && (
-            <Card title="Firmware / Updates">
+            <Card title="Firmware / updates">
               <div className="col" style={{ gap: 6 }}>{upd.map((u) => <UpdateRow key={u.id} u={u} />)}</div>
             </Card>
           )}
 
           {w && (
-            <Card title="WLAN">
+            <Card title="Wi-Fi">
               <dl className="kv">
-                <dt>Netz (SSID)</dt><dd>{w.essid}{w.guest ? ' (Gast)' : ''}</dd>
+                <dt>Network (SSID)</dt><dd>{w.essid}{w.guest ? ' (guest)' : ''}</dd>
                 <dt>Access Point</dt><dd>{w.ap || w.ap_mac}</dd>
-                <dt>Band / Kanal</dt><dd>{radio(w.radio)} · Kanal {w.channel} {w.proto ? '· Wi-Fi ' + w.proto : ''}</dd>
+                <dt>Band / channel</dt><dd>{radio(w.radio)} · channel {w.channel} {w.proto ? '· Wi-Fi ' + w.proto : ''}</dd>
                 <dt>Signal</dt><dd className="row gap6"><Signal dbm={w.signal} /> {w.signal} dBm</dd>
-                <dt>Qualität</dt><dd>{w.satisfaction != null ? w.satisfaction + ' %' : '–'}</dd>
+                <dt>Quality</dt><dd>{w.satisfaction != null ? w.satisfaction + ' %' : '–'}</dd>
                 <dt>Link-Rate</dt><dd>↓ {w.tx_rate ? Math.round(w.tx_rate / 1000) + ' Mbit/s' : '–'} · ↑ {w.rx_rate ? Math.round(w.rx_rate / 1000) + ' Mbit/s' : '–'}</dd>
-                <dt>Verbunden seit</dt><dd>{w.uptime ? since(Date.now() / 1000 - w.uptime) : '–'}</dd>
+                <dt>Connected since</dt><dd>{w.uptime ? since(Date.now() / 1000 - w.uptime) : '–'}</dd>
               </dl>
             </Card>
           )}
@@ -214,30 +214,30 @@ export default function DeviceDrawer({ mac, full, onClose }: { mac: string; full
             <dl className="kv">
               <dt>IPv4</dt><dd className="mono">{dev.ipv4.length ? dev.ipv4.join(', ') : dev.ip || '–'}</dd>
               {dev.ipv6.length > 0 && <><dt>IPv6</dt><dd className="mono" style={{ fontSize: 11.5 }}>{dev.ipv6.join('\n')}</dd></>}
-              <dt>MAC</dt><dd className="mono">{dev.mac}{dev.private_mac ? <span className="dim"> · private/zufällige MAC</span> : null}</dd>
-              <dt>Angeschlossen</dt><dd className="row gap6"><AttachCell d={dev} long />{dev.attach?.manual && <Badge>fest zugewiesen</Badge>}<button className="btn sm" onClick={() => setAssign(true)}>{dev.place ? 'ändern' : 'fest zuweisen'}</button></dd>
-              <dt>Netz</dt><dd>{(dev.networks && dev.networks.length ? dev.networks : [dev.network]).join(', ') || '–'}</dd>
+              <dt>MAC</dt><dd className="mono">{dev.mac}{dev.private_mac ? <span className="dim"> · private/random MAC</span> : null}</dd>
+              <dt>Connected to</dt><dd className="row gap6"><AttachCell d={dev} long />{dev.attach?.manual && <Badge>fixed assignment</Badge>}<button className="btn sm" onClick={() => setAssign(true)}>{dev.place ? 'change' : 'assign'}</button></dd>
+              <dt>Network</dt><dd>{(dev.networks && dev.networks.length ? dev.networks : [dev.network]).join(', ') || '–'}</dd>
               <dt>Hostname</dt><dd>{dev.hostname || '–'}</dd>
-              <dt>DHCP</dt><dd>{dev.dhcp === 'static' ? 'statisches DHCP-Lease (dnsmasq)' : dev.dhcp === 'dynamic' ? `dynamisch, läuft ab ${dateTime(dev.lease_expire)}` : 'kein DHCP, IP ist am Gerät fest eingestellt'}</dd>
-              <dt>{dev.online ? 'Verbunden seit' : 'Zuletzt gesehen'}</dt><dd>{dev.online ? `${since(dev.connected_since)} (${dateTime(dev.connected_since)})` : ago(dev.last_seen)}</dd>
-              <dt>Zuerst gesehen</dt><dd>{dateTime(dev.first_seen)}</dd>
+              <dt>DHCP</dt><dd>{dev.dhcp === 'static' ? 'static DHCP lease (dnsmasq)' : dev.dhcp === 'dynamic' ? `dynamic, expires ${dateTime(dev.lease_expire)}` : 'no DHCP, IP is set statically on the device'}</dd>
+              <dt>{dev.online ? 'Connected since' : 'Last seen'}</dt><dd>{dev.online ? `${since(dev.connected_since)} (${dateTime(dev.connected_since)})` : ago(dev.last_seen)}</dd>
+              <dt>First seen</dt><dd>{dateTime(dev.first_seen)}</dd>
               {dev.switch && <><dt>Switch-Port</dt><dd>{dev.switch.name || dev.switch.mac} {dev.switch.port ? '· Port ' + dev.switch.port : ''}</dd></>}
             </dl>
           </Card>
 
-          <Card title={`DNS · ${num(dev.dns_q24)} Anfragen in 24 Std`} act={dev.dns_b24 ? <Badge t="bad">{num(dev.dns_b24)} blockiert</Badge> : null}>
+          <Card title={`DNS · ${num(dev.dns_q24)} queries in 24 h`} act={dev.dns_b24 ? <Badge t="bad">{num(dev.dns_b24)} blocked</Badge> : null}>
             {det && det.dns.hours.length > 0 && (
-              <Bars h={90} fmt={num} a={{ color: 'var(--violet)', label: 'Anfragen' }} b={{ color: 'var(--bad)', label: 'Blockiert' }}
+              <Bars h={90} fmt={num} a={{ color: 'var(--violet)', label: 'Queries' }} b={{ color: 'var(--bad)', label: 'Blocked' }}
                 data={det.dns.hours.map((h) => ({ label: clock(h.hour), a: h.q, b: h.b }))} />
             )}
-            <div style={{ margin: '12px 0 8px' }}><Seg value={dnsTab} onChange={setDnsTab} options={[['top', 'Top-Domains'], ['blocked', 'Blockiert'], ['recent', 'Letzte Anfragen']]} /></div>
+            <div style={{ margin: '12px 0 8px' }}><Seg value={dnsTab} onChange={setDnsTab} options={[['top', 'Top domains'], ['blocked', 'Blocked'], ['recent', 'Recent queries']]} /></div>
             <div className="list" style={{ margin: '0 -16px' }}>
               {dnsTab === 'top' && <DomainList rows={det?.dns.top || []} onHidden={reload} />}
               {dnsTab === 'blocked' && <DomainList rows={det?.dns.top_blocked || []} bad onHidden={reload} />}
               {dnsTab === 'recent' && (det?.dns.recent || []).slice(0, 60).map((r, i) => (
                 <div key={i} className="li"><span className="dim num" style={{ width: 44, fontSize: 12 }}>{clock(r.t)}</span><span className="mono ell grow" style={{ color: r.blocked ? 'var(--bad)' : undefined }}>{r.domain}</span><span className="dim" style={{ fontSize: 11.5 }}>{r.type}</span></div>
               ))}
-              {det && dnsTab === 'recent' && !det.dns.recent.length && <div className="empty">Keine Einträge</div>}
+              {det && dnsTab === 'recent' && !det.dns.recent.length && <div className="empty">No entries</div>}
             </div>
           </Card>
         </div>

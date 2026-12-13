@@ -19,7 +19,7 @@ for e in eps:
 lines = text.splitlines(keepends=True)
 start = next(i for i, l in enumerate(lines) if l.startswith("endpoints:"))
 end = next(i for i, l in enumerate(lines) if i > start and l[:1].isalpha())
-note = ("# The checks (endpoints) now live in 50-netdash.yaml and are edited in netdash (Dienste).\n"
+note = ("# The checks (endpoints) now live in 50-netdash.yaml and are edited in netdash (Services).\n"
         "# This file only keeps the base settings, alerting and templates.\n\n")
 base = "".join(lines[:start]) + note + "".join(lines[end:])
 open(out_base, "w", encoding="utf-8").write(base)

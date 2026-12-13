@@ -19,14 +19,14 @@ function DevChip({ d, sub, hint, onAssign }: { d: Device; sub?: React.ReactNode;
         <span className="ell" style={{ fontWeight: 550 }}>{d.name}</span>
         <span className="dim ell mono" style={{ fontSize: 11 }}>{sub ?? d.ip}</span>
       </div>
-      {d.attach?.manual && <span className="dim" style={{ fontSize: 10 }} title="manuell zugewiesen">manuell</span>}
+      {d.attach?.manual && <span className="dim" style={{ fontSize: 10 }} title="manually assigned">manual</span>}
       {d.down + d.up > 2000 && <span className="dot ok" title={rate(d.down + d.up)} />}
-      {onAssign && <button className="icon-btn" style={{ width: 24, height: 24 }} title="Anschluss zuweisen" onClick={(e) => { e.stopPropagation(); onAssign(d) }}><Link2 size={13} /></button>}
+      {onAssign && <button className="icon-btn" style={{ width: 24, height: 24 }} title="Assign port" onClick={(e) => { e.stopPropagation(); onAssign(d) }}><Link2 size={13} /></button>}
     </div>
   )
 }
 
-/** show the first `n` children, the rest behind a "+N weitere" toggle */
+/** show the first `n` children, the rest behind a "+N more" toggle */
 function More({ items, n = 3 }: { items: React.ReactNode[]; n?: number }) {
   const [open, setOpen] = useState(false)
   if (n > 0 ? items.length <= n + 1 : items.length === 0) return <>{items}</>
@@ -34,7 +34,7 @@ function More({ items, n = 3 }: { items: React.ReactNode[]; n?: number }) {
     <>
       {open ? items : items.slice(0, n)}
       <button className="tmore" onClick={() => setOpen(!open)}>
-        {open ? <><ChevronUp size={13} />weniger</> : <><ChevronDown size={13} />{items.length - n} weitere</>}
+        {open ? <><ChevronUp size={13} />less</> : <><ChevronDown size={13} />{items.length - n} more</>}
       </button>
     </>
   )
@@ -53,10 +53,10 @@ function PortPanel({ ports, uplink, sel, onSel, known }: { ports: SwPort[]; upli
   const Sq = ({ p }: { p: SwPort }) => (
     <button className={'tport' + (p.form === 'sfp' ? ' sfp' : '') + (p.up ? ' up' : known.has(p.name) ? ' known' : '') + (sel === p.name ? ' sel' : '') + (p.name === uplink ? ' uplink' : '')}
       style={p.up ? { borderColor: speedColor(p.speed), color: speedColor(p.speed) } : undefined}
-      title={`${p.name} (${p.form === 'sfp' ? 'SFP+' : 'RJ45'})${p.descr ? ' · ' + p.descr : ''} · ${p.up ? speedLabel(p.speed) : known.has(p.name) ? 'belegt, Gerät aus: ' + known.get(p.name) : 'frei'}${p.name === uplink ? ' · Uplink zur OPNsense' : ''}`}
+      title={`${p.name} (${p.form === 'sfp' ? 'SFP+' : 'RJ45'})${p.descr ? ' · ' + p.descr : ''} · ${p.up ? speedLabel(p.speed) : known.has(p.name) ? 'in use, device off: ' + known.get(p.name) : 'free'}${p.name === uplink ? ' · Uplink to the OPNsense' : ''}`}
       onClick={() => onSel(p.name)}>
       <span>{p.name.replace(/^MGE|^TE/, '')}</span>
-      <i>{p.up ? speedLabel(p.speed) : known.has(p.name) ? 'aus' : ''}</i>
+      <i>{p.up ? speedLabel(p.speed) : known.has(p.name) ? 'off' : ''}</i>
     </button>
   )
   return (
@@ -123,7 +123,7 @@ export default function Topology({ full }: { full: Full }) {
           <div className="tnode" style={{ flexWrap: 'wrap' }}>
             <div className="row click" style={{ cursor: 'pointer', gap: 12, flex: 1, minWidth: 0 }} onClick={() => openDevice(d.mac)}>
               <DevIcon icon={d.icon || d.icon_auto} on={d.online} size={20} />
-              <div className="col" style={{ gap: 0, minWidth: 0 }}><b>{d.name}</b><span className="dim ell" style={{ fontSize: 12 }}>{d.ip} · vor der Firewall ({d.attach?.iface})</span></div>
+              <div className="col" style={{ gap: 0, minWidth: 0 }}><b>{d.name}</b><span className="dim ell" style={{ fontSize: 12 }}>{d.ip} · in front of the firewall ({d.attach?.iface})</span></div>
             </div>
             {i === 0 && wanOthers.length > 0 && (
               <div className="row wrap" style={{ gap: 4, flexBasis: '100%', paddingLeft: 52 }}>
@@ -139,7 +139,7 @@ export default function Topology({ full }: { full: Full }) {
       ))}
       {!upstream.length && wanOthers.length > 0 && (
         <div className="tnode" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, borderStyle: 'dashed', marginTop: 8 }}>
-          <span className="dim" style={{ fontSize: 12 }}>{wanOthers.length} weitere Geräte im {upstream[0]?.attach?.iface || 'WAN'}-Netz ({wanOthers.filter((d) => d.online).length} online)</span>
+          <span className="dim" style={{ fontSize: 12 }}>{wanOthers.length} more devices in the {upstream[0]?.attach?.iface || 'WAN'} network ({wanOthers.filter((d) => d.online).length} online)</span>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6 }}>
             <More n={0} items={wanOthers.map((d) => <DevChip key={d.mac} d={d} />)} />
           </div>
@@ -162,8 +162,8 @@ export default function Topology({ full }: { full: Full }) {
             <span className="tic"><Network size={20} /></span>
             <div className="col" style={{ gap: 0 }}><b>{sw.name}</b><span className="dim" style={{ fontSize: 12 }}>{sw.model} · {sw.ip} · FW {sw.fw}</span>
               {sw.unsaved && <div className="row gap6" style={{ marginTop: 6 }}>
-                <Badge t="warn">nicht gespeicherte Änderungen</Badge>
-                <button className="btn sm" disabled={!!saving} onClick={async () => { setSaving('…'); try { await api('/api/switch/save', { method: 'POST', body: '{}' }); setSaving('') } catch (e: any) { setSaving(e.message) } }}><Save size={13} />Auf Switch speichern</button>
+                <Badge t="warn">unsaved changes</Badge>
+                <button className="btn sm" disabled={!!saving} onClick={async () => { setSaving('…'); try { await api('/api/switch/save', { method: 'POST', body: '{}' }); setSaving('') } catch (e: any) { setSaving(e.message) } }}><Save size={13} />Save to switch</button>
                 {saving && saving !== '…' && <span className="err" style={{ fontSize: 12 }}>{saving}</span>}
               </div>}
             </div>
@@ -181,14 +181,14 @@ export default function Topology({ full }: { full: Full }) {
               const ssids = [...new Set(wifi.map((d) => d.attach?.ssid || '?'))]
               return (
                 <div key={p.name} id={'tp-' + p.name} className={'tcol' + (sel === p.name ? ' sel' : '') + (!p.up ? ' off' : '')}>
-                  <div className="row gap6" style={{ marginBottom: 8, cursor: 'pointer' }} onClick={() => setPortEdit(p.name)} title="Port-Einstellungen">
+                  <div className="row gap6" style={{ marginBottom: 8, cursor: 'pointer' }} onClick={() => setPortEdit(p.name)} title="Port settings">
                     <b>{p.name}</b>
                     {p.up ? <span className="badge" style={{ color: speedColor(p.speed) }}>{speedLabel(p.speed)} {p.form === 'sfp' ? 'SFP+' : 'RJ45'}</span>
-                      : <span className="badge" title="Port ohne Link, das Gerät ist aus">Gerät aus · {p.form === 'sfp' ? 'SFP+' : 'RJ45'}</span>}
+                      : <span className="badge" title="Port without link, the device is off">Device off · {p.form === 'sfp' ? 'SFP+' : 'RJ45'}</span>}
                     <span className="dim ell" style={{ fontSize: 12 }}>{p.descr}</span>
                   </div>
-                  {hostDev && <DevChip d={hostDev} hint={isAp ? `Access Point · ${wifi.length} Clients` : behind.length ? behind.length + ' Geräte dahinter' : undefined}
-                    sub={isAp ? `Access Point · ${wifi.length} Clients` : `${hostDev.ip || ''}${behind.length ? ' · ' + behind.length + ' dahinter' : ''}`} />}
+                  {hostDev && <DevChip d={hostDev} hint={isAp ? `Access point · ${wifi.length} clients` : behind.length ? behind.length + ' devices behind' : undefined}
+                    sub={isAp ? `Access point · ${wifi.length} clients` : `${hostDev.ip || ''}${behind.length ? ' · ' + behind.length + ' behind' : ''}`} />}
                   {!hostDev && host && <div className="tdev"><span className="dev-ic"><Server size={14} /></span><span>{host.name || host.mac}</span></div>}
                   {isAp && ssids.map((s) => (
                     <div key={s} className="tsub">
@@ -200,17 +200,17 @@ export default function Topology({ full }: { full: Full }) {
                   ))}
                   {behind.length > 0 && (
                     <div className="tsub">
-                      <div className="dim" style={{ fontSize: 11.5, margin: '2px 0 4px' }}>über {hostDev?.name || host?.name}</div>
+                      <div className="dim" style={{ fontSize: 11.5, margin: '2px 0 4px' }}>via {hostDev?.name || host?.name}</div>
                       <More items={[...behind].sort((a, b) => Number(b.online) - Number(a.online) || (b.up + b.down) - (a.up + a.down)).map((d) => <DevChip key={d.mac} d={d} />)} />
                     </div>
                   )}
                   <More items={[...here].sort((a, b) => Number(b.online) - Number(a.online)).map((d) => <DevChip key={d.mac} d={d}
-                    hint={d.attach?.manual ? 'fest zugewiesen (Geräte-Einstellungen)' : d.attach?.stale ? `zuletzt an diesem Port gesehen ${ago(d.attach.stale)}, bleibt hier bis ein anderes Gerät eingesteckt wird` : undefined}
-                    sub={d.attach?.manual && !d.online ? <span>{d.ip} · aus · fest zugewiesen</span>
-                      : d.attach?.stale ? <span>{d.ip} · {d.online ? 'zuletzt gesehen' : 'aus'} {ago(d.attach.stale)}</span> : undefined} />)} />
+                    hint={d.attach?.manual ? 'fixed assignment (device settings)' : d.attach?.stale ? `last seen on this port ${ago(d.attach.stale)}, stays here until another device is plugged in` : undefined}
+                    sub={d.attach?.manual && !d.online ? <span>{d.ip} · off · fixed assignment</span>
+                      : d.attach?.stale ? <span>{d.ip} · {d.online ? 'last seen' : 'off'} {ago(d.attach.stale)}</span> : undefined} />)} />
                   {!hostDev && !host && !here.length && (() => {
                     const guess = guesses.get(p.name)
-                    return guess ? <><DevChip d={guess} hint={`laut Port-Name „${p.descr}“ (gerade keine MAC am Port)`} sub={<span>{guess.ip} · laut Port-Name</span>} /></> : <div className="dim" style={{ fontSize: 12 }}>Gerät unbekannt (MAC nicht zugeordnet)</div>
+                    return guess ? <><DevChip d={guess} hint={`based on port name "${p.descr}" (no MAC on the port right now)`} sub={<span>{guess.ip} · based on port name</span>} /></> : <div className="dim" style={{ fontSize: 12 }}>Unknown device (MAC not assigned)</div>
                   })()}
                 </div>
               )
@@ -223,14 +223,14 @@ export default function Topology({ full }: { full: Full }) {
         <div className="tcols" style={{ marginTop: 26, borderTop: 0 }}>
           {direct.length > 0 && (
             <div className="tcol">
-              <div className="row gap6" style={{ marginBottom: 8 }}><b>Direkt an der OPNsense</b></div>
+              <div className="row gap6" style={{ marginBottom: 8 }}><b>Directly on the OPNsense</b></div>
               <More items={direct.map((d) => <DevChip key={d.mac} d={d} hint={d.attach?.iface || undefined} sub={`${d.ip} · ${d.attach?.iface || ''}`} />)} />
             </div>
           )}
           {unknown.length > 0 && (
             <div className="tcol">
-              <div className="row gap6" style={{ marginBottom: 8 }}><b>Anschluss unbekannt</b><Badge>{unknown.length}</Badge></div>
-              <div className="dim" style={{ fontSize: 11.5, marginBottom: 6 }}>online, aber gerade in keiner MAC-Tabelle (z. B. an einem nicht verwalteten Switch)</div>
+              <div className="row gap6" style={{ marginBottom: 8 }}><b>Unknown connection</b><Badge>{unknown.length}</Badge></div>
+              <div className="dim" style={{ fontSize: 11.5, marginBottom: 6 }}>online, but currently in no MAC table (e.g. behind an unmanaged switch)</div>
               <More items={unknown.map((d) => <DevChip key={d.mac} d={d} onAssign={setAssign} />)} />
             </div>
           )}

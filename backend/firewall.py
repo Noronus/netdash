@@ -104,12 +104,12 @@ class Firewall:
     def _check(self, r):
         if isinstance(r, dict) and r.get("result") == "failed":
             v = r.get("validations") or {}
-            raise ValueError("; ".join("%s: %s" % (k.split(".")[-1], m) for k, m in v.items()) or "abgelehnt")
+            raise ValueError("; ".join("%s: %s" % (k.split(".")[-1], m) for k, m in v.items()) or "rejected")
         return r
 
     def _begin(self):
         if self.status == "applied":
-            raise ValueError("Es läuft noch eine Übernahme, bitte erst bestätigen oder zurücknehmen")
+            raise ValueError("An apply is still in progress, please confirm or roll back first")
         self.status = "dirty"
 
     @staticmethod
@@ -180,14 +180,14 @@ class Firewall:
     def apply(self):
         with self.lock:
             if self.status != "dirty" or not self.journal:
-                raise ValueError("Keine offenen Änderungen")
+                raise ValueError("No pending changes")
             self._reload()
             self.status = "applied"
             self.deadline = time.time() + DEADMAN
             self.timer = threading.Timer(DEADMAN, self._deadman)
             self.timer.daemon = True
             self.timer.start()
-            self.history.appendleft({"t": int(time.time()), "what": "übernommen", "n": len(self.journal)})
+            self.history.appendleft({"t": int(time.time()), "what": "applied", "n": len(self.journal)})
 
     def _deadman(self):
         with self.lock:
@@ -198,7 +198,7 @@ class Firewall:
                 self._reload()
             except Exception as e:
                 errs.append(str(e))
-            self.history.appendleft({"t": int(time.time()), "what": "automatisch zurückgenommen (keine Bestätigung)",
+            self.history.appendleft({"t": int(time.time()), "what": "automatically rolled back (no confirmation)",
                                      "n": len(self.journal), "errors": errs})
             self.journal = []
             self.status = "clean"
@@ -214,7 +214,7 @@ class Firewall:
             self.journal = []
             self.status = "clean"
             self.deadline = None
-            self.history.appendleft({"t": int(time.time()), "what": "bestätigt", "n": len(self.last)})
+            self.history.appendleft({"t": int(time.time()), "what": "confirmed", "n": len(self.last)})
 
     def revert(self):
         """not applied yet: drop the changes; applied: roll back now; clean: undo the last confirmed set"""
@@ -229,14 +229,14 @@ class Firewall:
                     self.timer.cancel()
                 errs = self._inverse(self.journal)
                 errs += self._safe_reload()
-                what, n = "zurückgenommen", len(self.journal)
+                what, n = "rolled back", len(self.journal)
                 self.journal = []
             else:
                 if not self.last:
-                    raise ValueError("Nichts zum Rückgängigmachen")
+                    raise ValueError("Nothing to undo")
                 errs = self._inverse(self.last)
                 errs += self._safe_reload()
-                what, n = "letzte Änderung rückgängig gemacht", len(self.last)
+                what, n = "last change undone", len(self.last)
                 self.last = []
             self.status = "clean"
             self.deadline = None

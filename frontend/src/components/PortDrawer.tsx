@@ -5,8 +5,8 @@ import { go } from '../App'
 import { speedLabel } from './Attach'
 import { Badge, DevIcon } from './ui'
 
-const COPPER = [['auto', 'Automatisch'], ['auto_100', 'Auto bis 100M'], ['auto_1000', 'Auto bis 1G'], ['auto_2500', 'Auto bis 2,5G'], ['10', 'fest 10M'], ['100', 'fest 100M']]
-const TENG = [['auto', 'Automatisch'], ['1000', 'fest 1G'], ['10000', 'fest 10G']]
+const COPPER = [['auto', 'Automatic'], ['auto_100', 'Auto up to 100M'], ['auto_1000', 'Auto up to 1G'], ['auto_2500', 'Auto up to 2.5G'], ['10', 'Fixed 10M'], ['100', 'Fixed 100M']]
+const TENG = [['auto', 'Automatic'], ['1000', 'Fixed 1G'], ['10000', 'Fixed 10G']]
 
 function VlanEditor({ port, full, isUplink, isMine }: { port: SwPort; full: Full; isUplink: boolean; isMine: boolean }) {
   const [info, setInfo] = useState<{ mode: number; all: number[]; untagged: number | null; tagged: number[] } | null>(null)
@@ -18,23 +18,23 @@ function VlanEditor({ port, full, isUplink, isMine }: { port: SwPort; full: Full
     // an incomplete answer must not take the whole page down
     const i = { mode: r.mode ?? 0, all: r.all || [], untagged: r.untagged ?? null, tagged: r.tagged || [] }
     setInfo(i); setU(i.untagged); setT(i.tagged)
-  }).catch((e) => setMsg('Fehler: ' + e.message))
+  }).catch((e) => setMsg('Error: ' + e.message))
   useEffect(() => { load() }, [port.name])
   const vname = (v: number) => {
     const i = full.interfaces.find((x) => Number(x.vlan) === v)
     return v === 1 ? 'Default (untagged LAN)' : i ? i.descr : ''
   }
-  if (!info) return <div className="form"><div className="lbl-sm">VLANs</div><span className="dim">lade …</span></div>
+  if (!info) return <div className="form"><div className="lbl-sm">VLANs</div><span className="dim">loading…</span></div>
   const dirty = u !== info.untagged || [...t].sort().join(',') !== [...info.tagged].sort().join(',')
   async function save(force = false) {
-    if ((isUplink || isMine) && !confirm(isUplink ? 'Das ist der Uplink zur OPNsense. Falsche VLANs trennen Netze oder den ganzen Switch. Wirklich ändern?' : 'Dein Gerät hängt an diesem Port. Wenn das Untagged-VLAN nicht passt, verlierst du die Verbindung. Wirklich ändern?')) return
+    if ((isUplink || isMine) && !confirm(isUplink ? 'This is the uplink to OPNsense. Wrong VLANs cut off networks or the whole switch. Really change?' : 'Your device is connected to this port. If the untagged VLAN is wrong, you will lose the connection. Really change?')) return
     setBusy(true); setMsg('')
-    try { const r = await api<any>('/api/switch/vlans', { method: 'POST', body: JSON.stringify({ port: port.name, untagged: u, tagged: t, force: force || isUplink }) }); setInfo(r.vlans); setMsg('Gespeichert, bleibt auch nach einem Neustart des Switches.'); refreshState() }
-    catch (e: any) { setMsg('Fehler: ' + e.message) } finally { setBusy(false) }
+    try { const r = await api<any>('/api/switch/vlans', { method: 'POST', body: JSON.stringify({ port: port.name, untagged: u, tagged: t, force: force || isUplink }) }); setInfo(r.vlans); setMsg('Saved, persists across a switch reboot.'); refreshState() }
+    catch (e: any) { setMsg('Error: ' + e.message) } finally { setBusy(false) }
   }
   return (
     <div className="form">
-      <div className="lbl-sm">VLANs ({info.mode === 2 ? 'Trunk' : info.mode === 1 ? 'Access' : 'Modus ' + info.mode})</div>
+      <div className="lbl-sm">VLANs ({info.mode === 2 ? 'Trunk' : info.mode === 1 ? 'Access' : 'Mode ' + info.mode})</div>
       <label>Untagged / Native VLAN (PVID)
         <select className="input" value={u ?? ''} onChange={(e) => setU(Number(e.target.value))}>
           {info.all.map((v) => <option key={v} value={v}>VLAN {v}{vname(v) ? ' · ' + vname(v) : ''}</option>)}
@@ -52,10 +52,10 @@ function VlanEditor({ port, full, isUplink, isMine }: { port: SwPort; full: Full
           </div>
         </>
       )}
-      {msg && <div style={{ fontSize: 12.5, color: msg.startsWith('Fehler') ? 'var(--bad)' : 'var(--ok)' }}>{msg}</div>}
+      {msg && <div style={{ fontSize: 12.5, color: msg.startsWith('Error') ? 'var(--bad)' : 'var(--ok)' }}>{msg}</div>}
       <div className="row" style={{ gap: 8 }}>
-        <button className="btn primary" disabled={busy || !dirty || u == null} onClick={() => save()}>{busy ? 'Übertrage …' : 'VLANs übernehmen'}</button>
-        {dirty && <button className="btn ghost" onClick={() => { setU(info.untagged); setT(info.tagged) }}>zurücksetzen</button>}
+        <button className="btn primary" disabled={busy || !dirty || u == null} onClick={() => save()}>{busy ? 'Sending…' : 'Apply VLANs'}</button>
+        {dirty && <button className="btn ghost" onClick={() => { setU(info.untagged); setT(info.tagged) }}>Reset</button>}
       </div>
     </div>
   )
@@ -96,7 +96,7 @@ export default function PortDrawer({ port, full, onClose }: { port: SwPort; full
       await api('/api/switch/port', { method: 'POST', body: JSON.stringify({ port: port.name, descr, enabled, speed, force }) })
       base.current = { descr, enabled, speed }
       await refreshState()
-      setOk('Gespeichert, bleibt auch nach einem Neustart des Switches.')
+      setOk('Saved, persists across a switch reboot.')
     } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
   }
 
@@ -107,30 +107,30 @@ export default function PortDrawer({ port, full, onClose }: { port: SwPort; full
         <div className="drawer-h">
           <div className="col grow">
             <b style={{ fontSize: 17 }}>Port {port.name}{port.descr ? ' · ' + port.descr : ''}</b>
-            <div className="row gap6"><Badge t={port.up ? 'ok' : undefined}>{port.up ? 'Link ' + speedLabel(port.speed) : 'kein Link'}</Badge>{isUplink && <Badge t="acc">Uplink zur OPNsense</Badge>}{isMine && <Badge t="warn">dein Gerät hängt hier</Badge>}<Badge>{port.form === 'sfp' ? 'SFP+' : 'RJ45'}</Badge><span className="dim" style={{ fontSize: 12 }}>{port.type}</span></div>
+            <div className="row gap6"><Badge t={port.up ? 'ok' : undefined}>{port.up ? 'Link ' + speedLabel(port.speed) : 'no link'}</Badge>{isUplink && <Badge t="acc">Uplink to OPNsense</Badge>}{isMine && <Badge t="warn">your device is here</Badge>}<Badge>{port.form === 'sfp' ? 'SFP+' : 'RJ45'}</Badge><span className="dim" style={{ fontSize: 12 }}>{port.type}</span></div>
           </div>
           <button className="icon-btn" onClick={onClose}><X size={18} /></button>
         </div>
         <div className="drawer-b">
           <div className="form">
-            <label>Beschreibung<input className="input" maxLength={32} value={descr} onChange={(e) => setDescr(e.target.value)} placeholder="z. B. Büro-PC" /></label>
-            <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />Port eingeschaltet</label>
+            <label>Description<input className="input" maxLength={32} value={descr} onChange={(e) => setDescr(e.target.value)} placeholder="e.g. Office PC" /></label>
+            <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />Port enabled</label>
             {!enabled && (isUplink || isMine) && (
-              <div className="src-err"><AlertTriangle size={14} />{isUplink ? 'Abschalten trennt den kompletten Switch von der OPNsense, auch das Dashboard.' : 'Dein aktuelles Gerät hängt an diesem Port, du sperrst dich aus.'} Die Änderung wird sofort dauerhaft gespeichert, zurück geht es dann nur noch direkt am Switch.</div>
+              <div className="src-err"><AlertTriangle size={14} />{isUplink ? 'Disabling it cuts the whole switch off from OPNsense, including the dashboard.' : 'Your current device is connected to this port, you will lock yourself out.'} The change is saved permanently right away; undoing it is then only possible directly on the switch.</div>
             )}
-            <label>Geschwindigkeit<select className="input" value={speed} onChange={(e) => setSpeed(e.target.value)}>
+            <label>Speed<select className="input" value={speed} onChange={(e) => setSpeed(e.target.value)}>
               {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               {!opts.some(([v]) => v === speed) && <option value={speed}>{speed}</option>}
             </select></label>
             {err && <div className="err">{err}</div>}
             {ok && <div style={{ color: 'var(--ok)', fontSize: 13 }}>{ok}</div>}
             <div className="row" style={{ gap: 8 }}>
-              <button className="btn primary" disabled={busy || !dirty} onClick={() => save(!enabled && isUplink)}>{busy ? 'Übertrage …' : 'Übernehmen'}</button>
+              <button className="btn primary" disabled={busy || !dirty} onClick={() => save(!enabled && isUplink)}>{busy ? 'Sending…' : 'Apply'}</button>
             </div>
           </div>
           <VlanEditor port={port} full={full} isUplink={isUplink} isMine={isMine} />
           <div className="form">
-            <div className="lbl-sm">Geräte an diesem Port ({port.macs.length} MAC-Adressen)</div>
+            <div className="lbl-sm">Devices on this port ({port.macs.length} MAC addresses)</div>
             {devs.map((d) => (
               <div key={d.mac} className="tdev" onClick={() => go('devices', d.mac)}>
                 <DevIcon icon={d.icon || d.icon_auto} on={d.online} size={14} />

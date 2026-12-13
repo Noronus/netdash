@@ -10,7 +10,7 @@ function netdash_services()
     $services = [];
     if (file_exists('/usr/local/etc/rc.d/netdash')) {
         $services[] = [
-            'description' => gettext('netdash Netzwerk-Dashboard'),
+            'description' => gettext('netdash network dashboard'),
             'configd' => [
                 'restart' => ['netdash restart'],
                 'start' => ['netdash start'],

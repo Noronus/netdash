@@ -233,7 +233,7 @@ export async function start() {
 export async function login(user: string, pass: string) {
   const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, pass }) })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(j.error || 'Login fehlgeschlagen')
+  if (!r.ok) throw new Error(j.error || 'Login failed')
   await start()
 }
 

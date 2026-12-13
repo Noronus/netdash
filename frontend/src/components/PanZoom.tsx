@@ -157,9 +157,9 @@ export default function PanZoom({ minWidth, children }: { minWidth: number; chil
     <div ref={outer} className="pz" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <div ref={inner} className="pz-in">{children}</div>
       <div className="pz-ctl">
-        <button title="Vergrößern" onClick={() => zoomAt(center(), v.current.s * 1.4)}><Plus size={17} /></button>
-        <button title="Verkleinern" onClick={() => zoomAt(center(), v.current.s / 1.4)}><Minus size={17} /></button>
-        <button title="Einpassen" onClick={fit}><Maximize size={16} /></button>
+        <button title="Zoom in" onClick={() => zoomAt(center(), v.current.s * 1.4)}><Plus size={17} /></button>
+        <button title="Zoom out" onClick={() => zoomAt(center(), v.current.s / 1.4)}><Minus size={17} /></button>
+        <button title="Fit" onClick={fit}><Maximize size={16} /></button>
       </div>
     </div>
   )

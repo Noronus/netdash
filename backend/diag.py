@@ -33,7 +33,7 @@ def _target(t):
     except ValueError:
         pass
     if not HOST_RE.match(t):
-        raise ValueError("Ziel: IP-Adresse oder Hostname")
+        raise ValueError("Target: IP address or hostname")
     return t
 
 
@@ -89,10 +89,10 @@ class Diag:
             return None
         i = self.app.ifaces.by_dev.get(dev)
         if not i:
-            raise ValueError("Interface unbekannt")
+            raise ValueError("Unknown interface")
         addrs = [a for a in i.get("addrs") or [] if (":" in a) == v6 and not a.startswith("fe80")]
         if not addrs:
-            raise ValueError("%s hat keine %s-Adresse" % (i["descr"], "IPv6" if v6 else "IPv4"))
+            raise ValueError("%s has no %s address" % (i["descr"], "IPv6" if v6 else "IPv4"))
         return addrs[0]
 
     def command(self, q):
@@ -126,7 +126,7 @@ class Diag:
             name = _target(q.get("target"))
             rtype = (q.get("type") or "A").upper()
             if rtype not in DNS_TYPES:
-                raise ValueError("Ungültiger Record-Typ")
+                raise ValueError("Invalid record type")
             server = (q.get("server") or "127.0.0.1").strip()
             port = None
             if re.fullmatch(r"[0-9.]+:\d+", server):
@@ -145,10 +145,10 @@ class Diag:
             return ["route", "-n", "get", ("-inet6" if _is_v6(t, q.get("family")) else "-inet"), t], 10
         if tool == "capture":
             if dev not in self.app.ifaces.by_dev:
-                raise ValueError("Für den Mitschnitt ein Interface wählen")
+                raise ValueError("Select an interface for the capture")
             flt = (q.get("filter") or "").strip()
             if not FILTER_RE.match(flt):
-                raise ValueError("Filter enthält ungültige Zeichen")
+                raise ValueError("Filter contains invalid characters")
             count = _int(q.get("count"), 1, 5000, 50)
             secs = _int(q.get("seconds"), 1, 300, 15)
             argv = ["tcpdump", "-n", "-l", "-i", dev, "-c", str(count)]
@@ -163,7 +163,7 @@ class Diag:
             sid = (q.get("server") or "").strip()
             if sid:
                 if not sid.isdigit():
-                    raise ValueError("Server-ID ist eine Zahl")
+                    raise ValueError("Server ID must be a number")
                 argv += ["-s", sid]
             fam = q.get("family") or ""
             if dev or fam:
@@ -172,10 +172,10 @@ class Diag:
                     dev = next((d for d in sorted(self.app.ifaces.wan_devs) if any(
                         (":" in a) == v6 and not a.startswith("fe80") for a in self.app.ifaces.by_dev.get(d, {}).get("addrs") or [])), "")
                     if not dev:
-                        raise ValueError("Kein WAN mit %s-Adresse" % ("IPv6" if v6 else "IPv4"))
+                        raise ValueError("No WAN with %s address" % ("IPv6" if v6 else "IPv4"))
                 argv += ["-i", self._src(dev, v6)]
             return argv, 120
-        raise ValueError("Unbekanntes Werkzeug")
+        raise ValueError("Unknown tool")
 
     # ---- speedtest -------------------------------------------------------------
 
@@ -187,11 +187,11 @@ class Diag:
         with urllib.request.urlopen(SPEEDTEST_URL, timeout=60) as r:
             data = r.read()
         if hashlib.sha256(data).hexdigest() != SPEEDTEST_SHA256:
-            raise RuntimeError("Prüfsumme der heruntergeladenen Datei stimmt nicht")
+            raise RuntimeError("Checksum of the downloaded file does not match")
         with tarfile.open(fileobj=io.BytesIO(data)) as tf:
             m = next((m for m in tf.getmembers() if m.name.lstrip("/").endswith("usr/local/bin/speedtest")), None)
             if m is None:
-                raise RuntimeError("speedtest nicht im Paket gefunden")
+                raise RuntimeError("speedtest not found in the package")
             binary = tf.extractfile(m).read()
         os.makedirs(os.path.dirname(SPEEDTEST), exist_ok=True)
         with open(SPEEDTEST + ".tmp", "wb") as f:
@@ -219,9 +219,9 @@ class Diag:
 
     def _speedtest(self, q, argv, write, emit):
         if not self.st_lock.acquire(blocking=False):
-            raise ValueError("Es läuft schon ein Speedtest")
+            raise ValueError("A speed test is already running")
         try:
-            write("Speedtest by Ookla (speedtest.net), läuft auf der OPNsense …")
+            write("Speedtest by Ookla (speedtest.net), runs on the OPNsense …")
             p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
             rid = self._track(q, p)
             t_end = time.time() + 120
@@ -230,7 +230,7 @@ class Diag:
             try:
                 for line in p.stdout:
                     if time.time() > t_end:
-                        write("… Zeitlimit erreicht, abgebrochen")
+                        write("… time limit reached, aborted")
                         break
                     try:
                         d = json.loads(line)
@@ -240,7 +240,7 @@ class Diag:
                     if ty == "testStart":
                         sv, itf = d.get("server", {}), d.get("interface", {})
                         write("Server: %s, %s (ID %s) · Anbieter: %s" % (sv.get("name"), sv.get("location"), sv.get("id"), d.get("isp")))
-                        write("Interface: %s · externe IP: %s" % (itf.get("name"), itf.get("externalIp")))
+                        write("Interface: %s · external IP: %s" % (itf.get("name"), itf.get("externalIp")))
                         emit("progress", {"phase": "start", "server": "%s, %s" % (sv.get("name"), sv.get("location"))})
                     elif ty == "ping":
                         emit("progress", {"phase": "ping", "ms": d["ping"].get("latency"), "p": d["ping"].get("progress", 0)})
@@ -272,7 +272,7 @@ class Diag:
                     except ValueError:
                         msgs.append(ln)
                 for m in msgs[-5:]:
-                    write("Fehler: %s" % m)
+                    write("Error: %s" % m)
                 return p.returncode or 1
             down = res["download"]["bandwidth"] * 8 / 1e6
             up = res["upload"]["bandwidth"] * 8 / 1e6
@@ -288,8 +288,8 @@ class Diag:
             hist = self.app.db.kv_get("speedtests", [])
             self.app.db.kv_set("speedtests", ([entry] + hist)[:50])
             write("")
-            write("Download  %8.1f Mbit/s   (Ping unter Last %s ms)" % (down, entry["loaded_down"]))
-            write("Upload    %8.1f Mbit/s   (Ping unter Last %s ms)" % (up, entry["loaded_up"]))
+            write("Download  %8.1f Mbit/s   (ping under load %s ms)" % (down, entry["loaded_down"]))
+            write("Upload    %8.1f Mbit/s   (ping under load %s ms)" % (up, entry["loaded_up"]))
             write("Ping      %8.1f ms       Jitter %s ms%s" % (entry["ping"], entry["jitter"],
                   "" if entry["loss"] is None else ", Paketverlust %s %%" % entry["loss"]))
             if entry["url"]:
@@ -331,7 +331,7 @@ class Diag:
         try:
             infos = socket.getaddrinfo(t, port, fam, socket.SOCK_STREAM)
         except socket.gaierror as e:
-            return ["Name nicht auflösbar: %s" % e]
+            return ["Name cannot be resolved: %s" % e]
         for info in infos[:3]:
             addr = info[4]
             s = socket.socket(fam, socket.SOCK_STREAM)
@@ -341,10 +341,10 @@ class Diag:
                     s.bind((src, 0))
                 t0 = time.time()
                 s.connect(addr)
-                lines.append("%s:%d offen (%d ms)%s" % (addr[0], port, (time.time() - t0) * 1000,
+                lines.append("%s:%d open (%d ms)%s" % (addr[0], port, (time.time() - t0) * 1000,
                                                         " · Quelle %s" % src if src else ""))
             except OSError as e:
-                lines.append("%s:%d nicht erreichbar: %s" % (addr[0], port, e.strerror or e))
+                lines.append("%s:%d unreachable: %s" % (addr[0], port, e.strerror or e))
             finally:
                 s.close()
         return lines
@@ -377,10 +377,10 @@ class Diag:
             sel.register(p.stdout, selectors.EVENT_READ)
             while True:
                 if time.time() > t_end:
-                    write("… Zeitlimit (%d s) erreicht, abgebrochen" % limit)
+                    write("… time limit (%d s) reached, aborted" % limit)
                     break
                 if cap and os.path.exists(cap["path"]) and os.path.getsize(cap["path"]) > CAP_MAX_BYTES:
-                    write("… Datei größer als %d MB, Mitschnitt beendet" % (CAP_MAX_BYTES >> 20))
+                    write("… file larger than %d MB, capture ended" % (CAP_MAX_BYTES >> 20))
                     break
                 if sel.select(timeout=1):
                     line = p.stdout.readline()

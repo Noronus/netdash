@@ -61,11 +61,11 @@ class Updates:
         except (OSError, ValueError):
             old = self.items.get("opnsense")
             if old and old.get("current"):   # the check is rewriting the file: keep the last result meanwhile
-                old["note"] = "wird gerade geprüft …"
+                old["note"] = "being checked …"
                 return
             fw = (self.app.state.get("firmware") or {}).get("product") or {}
             self._put({"id": "opnsense", "name": "OPNsense", "kind": "firewall", "current": fw.get("product_version"),
-                       "latest": None, "update": None, "note": "Update-Prüfung läuft …" if self._opn_triggered else None})
+                       "latest": None, "update": None, "note": "Update check running …" if self._opn_triggered else None})
             return
         ups = d.get("upgrade_packages") or []
         core = next((p for p in ups if p.get("name") in ("opnsense", "opnsense-devel", "opnsense-business")), None)
@@ -74,7 +74,7 @@ class Updates:
         ok = d.get("connection") == "ok" and d.get("repository") == "ok"
         note = []
         if major:
-            note.append("Major-Upgrade auf %s" % major)
+            note.append("Major upgrade to %s" % major)
         if n:
             note.append("%d Paket%s" % (n, "" if n == 1 else "e"))
         if d.get("download_size") and n:
@@ -82,7 +82,7 @@ class Updates:
         self._put({"id": "opnsense", "name": "OPNsense", "kind": "firewall", "current": d.get("product_version"),
                    "latest": (core or {}).get("new_version") or major or d.get("product_version"),
                    "update": bool(n or major) if ok else None,
-                   "note": " · ".join(note) or (None if ok else "Repository nicht erreichbar"),
+                   "note": " · ".join(note) or (None if ok else "Repository unreachable"),
                    "checked": int(os.path.getmtime(OPN_CHECK)), "ip": None, "mac": None, "own": True})
 
     # ------------------------------------------------------------ UniFi OS Server, its apps, the UniFi devices
@@ -106,7 +106,7 @@ class Updates:
             prog = (fw.get("progress") or {}).get("state")
             self._put({"id": "unifi-os", "name": s.get("name") and "UniFi OS Server (%s)" % s["name"] or "UniFi OS Server",
                        "kind": "unifi-os", "current": cur, "latest": latest or cur, "update": upd, "ip": host, "mac": None,
-                       "note": "Update wird installiert" if prog not in (None, "none") else None})
+                       "note": "Update being installed" if prog not in (None, "none") else None})
             for c in (s.get("apps") or {}).get("controllers") or []:
                 if not c.get("version") or not c.get("name"):
                     continue
@@ -114,7 +114,7 @@ class Updates:
                         "talk": "UniFi Talk", "connect": "UniFi Connect", "innerspace": "InnerSpace"}.get(c["name"], c.get("displayName") or c["name"])
                 self._put({"id": "unifi-app-" + c["name"], "name": nice, "kind": "unifi-app", "current": c["version"],
                            "latest": c.get("updateAvailable") or c["version"], "update": bool(c.get("updateAvailable")),
-                           "ip": host, "mac": None, "note": "App auf %s" % ("UniFi OS Server")})
+                           "ip": host, "mac": None, "note": "App on %s" % ("UniFi OS Server")})
         for d in (self.app.state.get("unifi") or {}).get("devices") or []:
             if not d.get("mac"):
                 continue
@@ -138,13 +138,13 @@ class Updates:
         except Exception as e:
             self._put({"id": "unraid", "name": "Unraid (%s)" % un.get("hostname") if un.get("hostname") else "Unraid",
                        "kind": "unraid", "current": cur, "latest": None, "update": None, "ip": un.get("ip"), "mac": None,
-                       "error": "Release-Server nicht erreichbar: %s" % str(e)[:120]})
+                       "error": "Release server unreachable: %s" % str(e)[:120]})
             return
         newer = bool(r.get("isNewer"))
         self._put({"id": "unraid", "name": "Unraid (%s)" % un["hostname"] if un.get("hostname") else "Unraid", "kind": "unraid",
                    "current": cur, "latest": r.get("version") if newer else cur, "update": newer,
                    "ip": un.get("ip"), "mac": None, "url": r.get("changelogPretty") if newer else None,
-                   "note": ("veröffentlicht %s" % r["date"]) if newer and r.get("date") else None})
+                   "note": ("released %s" % r["date"]) if newer and r.get("date") else None})
 
     # ------------------------------------------------------------ switch (Realtek web firmware: no update source)
     def _switch(self, force):
@@ -154,4 +154,4 @@ class Updates:
             return
         self._put({"id": "switch", "name": sw.get("name") or "Switch", "kind": "switch", "current": sw["fw"], "latest": None,
                    "update": None, "mac": sw.get("mac"), "ip": sw.get("ip"),
-                   "note": "keine automatische Prüfung: neue Firmware gibt es nur beim Hersteller"})
+                   "note": "no automatic check: new firmware is only available from the vendor"})

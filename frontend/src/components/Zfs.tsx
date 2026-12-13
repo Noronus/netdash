@@ -42,9 +42,9 @@ export default function ZfsDialog({ onClose, title }: { onClose: () => void; tit
           </td>
           <td style={{ width: '24%', minWidth: 120 }}><Meter value={x.used} max={pool.total} t={share > 50 ? 'warn' : undefined} /></td>
           <td className="r num"><b>{bytes(x.used)}</b></td>
-          <td className="r num dim">{share >= 0.1 ? share.toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' %' : '< 0,1 %'}</td>
-          <td className="r num dim" title="belegt durch Snapshots">{x.snap ? bytes(x.snap) : '–'}</td>
-          <td className="r num dim" title="Kompressionsfaktor">{x.ratio.toLocaleString('de-DE', { minimumFractionDigits: 2 })}×</td>
+          <td className="r num dim">{share >= 0.1 ? share.toLocaleString('en-GB', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' %' : '< 0.1 %'}</td>
+          <td className="r num dim" title="used by snapshots">{x.snap ? bytes(x.snap) : '–'}</td>
+          <td className="r num dim" title="Compression ratio">{x.ratio.toLocaleString('en-GB', { minimumFractionDigits: 2 })}×</td>
           <td className="r num dim">{x.quota ? bytes(x.quota) : '–'}</td>
           <td className="mono dim ell" style={{ fontSize: 11.5, maxWidth: 220 }} title={x.mount || ''}>{x.mount || '–'}</td>
         </tr>,
@@ -58,13 +58,13 @@ export default function ZfsDialog({ onClose, title }: { onClose: () => void; tit
       <div className="modal" style={{ width: 'min(1080px, 100%)', maxHeight: '88vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
         <div className="row" style={{ gap: 8 }}>
           <Database size={16} />
-          <b className="grow">{title || 'Unraid'} · ZFS-Speicher</b>
-          {d && <span className="dim" style={{ fontSize: 12 }}>Stand {new Date(d.t * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>}
-          <button className="icon-btn" title="neu laden" disabled={busy} onClick={() => load(true)}><RefreshCw size={14} /></button>
+          <b className="grow">{title || 'Unraid'} · ZFS storage</b>
+          {d && <span className="dim" style={{ fontSize: 12 }}>As of {new Date(d.t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>}
+          <button className="icon-btn" title="Reload" disabled={busy} onClick={() => load(true)}><RefreshCw size={14} /></button>
           <button className="icon-btn" onClick={onClose}><X size={16} /></button>
         </div>
         {err && <div className="err">{err}</div>}
-        {!d && !err && <div className="dim">Lade …</div>}
+        {!d && !err && <div className="dim">Loading…</div>}
         {d?.pools.map((p) => {
           const pc = (100 * p.used) / p.total
           return (
@@ -72,21 +72,21 @@ export default function ZfsDialog({ onClose, title }: { onClose: () => void; tit
               <div className="row wrap" style={{ gap: 10 }}>
                 <b style={{ fontSize: 15 }}>{p.name}</b>
                 <Badge t={p.health === 'ONLINE' ? 'ok' : 'bad'}>{p.health}</Badge>
-                <span className="num">{bytes(p.used)} <span className="dim">von {bytes(p.total)} nutzbar · frei {bytes(p.total - p.used)}</span></span>
+                <span className="num">{bytes(p.used)} <span className="dim">of {bytes(p.total)} usable · free {bytes(p.total - p.used)}</span></span>
                 <span className="grow" />
-                <span className="dim" style={{ fontSize: 12 }} title="zpool list: Rohkapazität inkl. Parität">roh {bytes(p.raw_alloc)} / {bytes(p.raw_size)} · Fragmentierung {p.frag ?? '–'} %</span>
+                <span className="dim" style={{ fontSize: 12 }} title="zpool list: raw capacity incl. parity">raw {bytes(p.raw_alloc)} / {bytes(p.raw_size)} · Fragmentation {p.frag ?? '–'} %</span>
               </div>
               <Meter value={p.used} max={p.total} t={tone(pc, 80, 90)} />
               <div className="tbl-wrap">
                 <table className="tbl">
-                  <thead><tr><th>Dataset</th><th></th><th className="r">Belegt</th><th className="r">Anteil</th><th className="r">Snapshots</th><th className="r">Kompr.</th><th className="r">Quota</th><th>Mountpoint</th></tr></thead>
+                  <thead><tr><th>Dataset</th><th></th><th className="r">Used</th><th className="r">Share</th><th className="r">Snapshots</th><th className="r">Compr.</th><th className="r">Quota</th><th>Mountpoint</th></tr></thead>
                   <tbody>{rows(p, p.name, 0)}</tbody>
                 </table>
               </div>
             </div>
           )
         })}
-        <div className="dim" style={{ fontSize: 12 }}>„Belegt“ enthält Unter-Datasets und Snapshots. Klick auf eine Zeile mit Pfeil klappt die Unter-Datasets ein oder aus.</div>
+        <div className="dim" style={{ fontSize: 12 }}>“Used” includes child datasets and snapshots. Click a row with an arrow to expand or collapse its child datasets.</div>
       </div>
     </div>
   )

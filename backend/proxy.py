@@ -61,7 +61,7 @@ class Proxy:
         root = self.cfg.get()
         n = root.find(".//OPNsense/Nginx")
         if n is None:
-            raise RuntimeError("nginx-Plugin nicht konfiguriert")
+            raise RuntimeError("nginx plugin not configured")
         by = lambda tag: {e.get("uuid"): e for e in n.findall(tag)}
         return n, by("location"), by("upstream"), by("upstream_server")
 
@@ -133,7 +133,7 @@ class Proxy:
                 c.close()
                 return dom, r.status
             except Exception as e:
-                return dom, "Fehler: %s" % type(e).__name__
+                return dom, "Error: %s" % type(e).__name__
 
         with concurrent.futures.ThreadPoolExecutor(8) as ex:
             return dict(ex.map(one, domains))
@@ -158,7 +158,7 @@ class Proxy:
         hs = next((h for h in n.findall("http_server")
                    if len([x for x in (h.findtext("locations") or "").split(",") if x]) == 1), None)
         if hs is None:
-            raise RuntimeError("Lege zuerst einen Eintrag im nginx-Plugin der OPNsense an, er dient als Vorlage")
+            raise RuntimeError("First create an entry in the OPNsense nginx plugin, it serves as the template")
         loc = L[(hs.findtext("locations") or "").split(",")[0]]
         up = U[loc.findtext("upstream")]
         us = S[(up.findtext("serverentries") or "").split(",")[0]]
@@ -168,15 +168,15 @@ class Proxy:
     def _check(domain, host, port):
         domain = (domain or "").strip().lower().rstrip(".")
         if not DOMAIN_RE.match(domain):
-            raise ValueError("Ungültige Domain")
+            raise ValueError("Invalid domain")
         host = (host or "").strip()
         if not HOST_RE.match(host):
-            raise ValueError("Ungültiges Ziel")
+            raise ValueError("Invalid target")
         try:
             port = int(port)
             assert 1 <= port <= 65535
         except Exception:
-            raise ValueError("Ungültiger Port")
+            raise ValueError("Invalid port")
         return domain, host, port
 
     # ------------------------------------------------------------ actions
@@ -184,7 +184,7 @@ class Proxy:
         domain, host, port = self._check(domain, host, port)
         with self.lock:
             if any(e["domain"] == domain for e in self.list()):
-                raise ValueError("Für %s gibt es schon einen Eintrag" % domain)
+                raise ValueError("An entry for %s already exists" % domain)
             t_hs, t_loc, t_up, t_us = self._templates()
             created = []
             try:
@@ -223,7 +223,7 @@ class Proxy:
         with self.lock:
             e = next((x for x in self.list() if x["uuid"] == uuid), None)
             if not e or not e["locations"]:
-                raise ValueError("Eintrag nicht gefunden")
+                raise ValueError("Entry not found")
             _, host, port = self._check(e["domain"], host, port)
             loc = e["locations"][0]
             if loc["servers"]:
@@ -243,7 +243,7 @@ class Proxy:
             entries = self.list()
             e = next((x for x in entries if x["uuid"] == uuid), None)
             if not e:
-                raise ValueError("Eintrag nicht gefunden")
+                raise ValueError("Entry not found")
             others = [x for x in entries if x["uuid"] != uuid]
             used_loc = {l["uuid"] for x in others for l in x["locations"]}
             used_up = {l["upstream"] for x in others for l in x["locations"]}

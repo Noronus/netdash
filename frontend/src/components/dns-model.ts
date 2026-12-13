@@ -47,12 +47,12 @@ export type DnsFlowData = {
 
 export const KINDS: DnsKind[] = ['forwarded', 'cache', 'blocked', 'local', 'special', 'fallback']
 export const KIND: Record<DnsKind, { label: string; short: string; color: string }> = {
-  forwarded: { label: 'Weitergeleitet', short: 'Upstream', color: '--accent' },
-  cache: { label: 'Cache-Treffer', short: 'Cache', color: '--ok' },
-  blocked: { label: 'Blockiert', short: 'Blockiert', color: '--bad' },
-  local: { label: 'Lokal beantwortet', short: 'Lokal', color: '--violet' },
-  special: { label: 'Sonderweg', short: 'Sonderweg', color: '--up' },
-  fallback: { label: 'Reserve', short: 'Reserve', color: '--warn' },
+  forwarded: { label: 'Upstream', short: 'Upstream', color: '--accent' },
+  cache: { label: 'Cache', short: 'Cache', color: '--ok' },
+  blocked: { label: 'Blocked', short: 'Blocked', color: '--bad' },
+  local: { label: 'Local', short: 'Local', color: '--violet' },
+  special: { label: 'Special', short: 'Special', color: '--up' },
+  fallback: { label: 'Fallback', short: 'Fallback', color: '--warn' },
 }
 export function legendKinds(flow: DnsFlowData): DnsKind[] {
   const seen = flow.win?.counts || {}
@@ -83,41 +83,41 @@ export function dnsNode(id: NodeId, flow: DnsFlowData): NodeInfo {
     const sp = specialOf(id, flow)
     const name = upstreamName(id.slice(3))
     if (sp?.ptr) return {
-      name, sub: 'Reverse-Lookups', sees: { ip: sp.private ? 'bleibt im Haus' : 'ja, statisch', dom: 'private IPs (PTR)', dev: 'nein' },
-      does: `AdGuard fragt ${name} (${id.slice(3)}) nach den Namen privater Adressen (in-addr.arpa / ip6.arpa), weil „Private Reverse-DNS-Server“ an sind und kein eigener eingetragen ist. Dann nimmt AdGuard die DNS-Server des Systems.`,
-      note: sp.private ? undefined : 'Ein öffentlicher Resolver kennt diese Namen nicht. Er erfährt nur, welche privaten Adressen im Heimnetz nachgeschlagen werden. Besser: den eigenen Resolver als privaten Reverse-DNS-Server in AdGuard eintragen.',
+      name, sub: 'Reverse lookups', sees: { ip: sp.private ? 'stays at home' : 'yes, static', dom: 'private IPs (PTR)', dev: 'no' },
+      does: `AdGuard asks ${name} (${id.slice(3)}) for the names of private addresses (in-addr.arpa / ip6.arpa) because "Private reverse DNS servers" is on and none is set. In that case AdGuard uses the system DNS servers.`,
+      note: sp.private ? undefined : 'A public resolver does not know these names. It only learns which private addresses on the home network are looked up. Better: set your own resolver as the private reverse DNS server in AdGuard.',
     }
     return {
-      name, sub: sp?.domains[0] || 'eigene Regel', sees: { ip: sp?.private ? 'bleibt im Haus' : 'ja, statisch', dom: 'nur diese Domains', dev: 'nein' },
-      does: `AdGuard schickt einzelne Anfragen an ${name} (${id.slice(3)}) statt an den Standard-Upstream${sp?.domains.length ? ': ' + sp.domains.join(', ') : ''}.`,
+      name, sub: sp?.domains[0] || 'custom rule', sees: { ip: sp?.private ? 'stays at home' : 'yes, static', dom: 'only these domains', dev: 'no' },
+      does: `AdGuard sends some queries to ${name} (${id.slice(3)}) instead of the default upstream${sp?.domains.length ? ': ' + sp.domains.join(', ') : ''}.`,
     }
   }
   const fwd = flow.localResolver ? flow.resolverForward : null
   const fwdName = fwd ? upstreamName(fwd.addrs[0]) : ''
   const fwdHidden = !!fwd && (fwd.tunnel || fwd.tls)
-  if (fwd && id === 'resolver') return { name: flow.resolverName || 'Resolver', sub: 'Cache · weiter an ' + fwdName, sees: { ip: 'bleibt im Haus', dom: 'ja', dev: 'nein' },
-    does: `${flow.resolverName || 'Der Resolver'} läuft auf der Firewall, hält einen eigenen Cache und reicht alles Übrige an ${fwdName} (${fwd.addrs.join(', ')}) weiter${fwd.tunnel ? ', durch den WireGuard-Tunnel ' + fwd.via : fwd.tls ? ' per DNS over TLS' : ''}.` }
-  if (fwd && id === 'internet') return { name: fwdName, sub: fwd.tunnel ? 'durch WireGuard · ' + fwd.via : fwd.tls ? 'DNS over TLS' : 'Klartext',
-    sees: { ip: fwd.tunnel ? 'nein, nur die VPN-Adresse' : 'ja, statisch', dom: 'ja', dev: 'nein' },
-    does: `${fwdName} löst die Domains auf. Die Nameserver im Internet sehen ${fwd.tunnel ? 'die Adresse des VPN-Servers' : 'die Adresse dieses Dienstes'}, nicht deine.`,
-    note: fwdHidden ? 'Der Provider sieht nur verschlüsselten Verkehr zu diesem Dienst: Zeitpunkt und Menge, keine Domain.' : 'Klartext: der Provider kann jede Domain mitlesen.' }
+  if (fwd && id === 'resolver') return { name: flow.resolverName || 'Resolver', sub: 'Cache · forwards to ' + fwdName, sees: { ip: 'stays at home', dom: 'yes', dev: 'no' },
+    does: `${flow.resolverName || 'The resolver'} runs on the firewall, keeps its own cache and forwards everything else to ${fwdName} (${fwd.addrs.join(', ')})${fwd.tunnel ? ' through the WireGuard tunnel ' + fwd.via : fwd.tls ? ' over DNS over TLS' : ''}.` }
+  if (fwd && id === 'internet') return { name: fwdName, sub: fwd.tunnel ? 'through WireGuard · ' + fwd.via : fwd.tls ? 'DNS over TLS' : 'Plaintext',
+    sees: { ip: fwd.tunnel ? 'no, only the VPN address' : 'yes, static', dom: 'yes', dev: 'no' },
+    does: `${fwdName} resolves the domains. The nameservers on the internet see ${fwd.tunnel ? 'the VPN server address' : 'the address of this service'}, not yours.`,
+    note: fwdHidden ? 'The provider only sees encrypted traffic to this service: timing and volume, no domain.' : 'Plaintext: the provider can read every domain.' }
   switch (id) {
-    case 'devices': return { name: 'Geräte', sub: 'Heimnetz', sees: { ip: 'eigene', dom: 'eigene', dev: 'ja' },
-      does: 'Per DHCP bekommen die Geräte AdGuard als DNS-Server. Was nicht über AdGuard läuft (feste DNS-Server, DoH im Browser), erscheint hier nicht.' }
-    case 'adguard': return { name: 'AdGuard Home', short: 'AdGuard', sub: 'Filter · Cache', sees: { ip: 'bleibt im Haus', dom: 'ja', dev: 'ja' },
-      does: 'Blockiert Werbung und Tracker, beantwortet Wiederholungen aus dem Cache und eigene Namen (Rewrites) selbst und reicht den Rest an den Upstream weiter.',
-      note: 'Das Abfrageprotokoll liegt nur zu Hause.' }
-    case 'resolver': return { name: flow.resolverName || 'Resolver', sub: 'rekursiv · ' + (ups.join(', ') || 'lokal'), sees: { ip: 'bleibt im Haus', dom: 'ja', dev: 'nein' },
-      does: `${flow.resolverName || 'Der Resolver'} läuft auf der Firewall und löst jede Domain selbst auf: von den Root-Servern über die TLD bis zum zuständigen Nameserver. Kein fremder Resolver sieht alle Anfragen.`,
-      note: 'Er hat einen eigenen Cache. Die Zeit hier ist, was AdGuard für die Antwort misst.' }
-    case 'internet': return { name: 'Nameserver', sub: 'Root · TLD · Domain', sees: { ip: 'ja, statisch', dom: 'den Teil, für den er zuständig ist', dev: 'nein' },
-      does: 'Root-, TLD- und Domain-Nameserver beantworten die rekursiven Fragen des Resolvers. Mit QNAME-Minimierung erfährt jeder nur den Teil der Domain, den er braucht.',
-      note: 'Diese Anfragen gehen im Klartext über Port 53. Der Provider kann die Domains mitlesen, DNSSEC schützt nur vor gefälschten Antworten.' }
-    case 'upstream': return { name: ups.length === 1 ? upstreamName(ups[0]) : 'Upstreams', sub: (sealed ? 'verschlüsselt' : 'Klartext') + (ups.length > 1 ? ' · ' + ups.length + ' Server' : ''),
-      sees: { ip: 'ja, statisch', dom: 'ja', dev: 'nein' }, does: `AdGuard leitet alles ohne Cache-Treffer und Filterentscheidung weiter an: ${ups.join(', ') || '–'}${flow.mode ? ' (Modus ' + flow.mode + ')' : ''}.`,
-      note: sealed ? 'Verschlüsselt: der Provider sieht nur, dass DNS-Verkehr zu diesem Dienst läuft.' : 'Klartext: der Provider kann jede Domain mitlesen.' }
-    case 'fallback': return { name: flow.fallback.length === 1 ? upstreamName(flow.fallback[0]) : 'Reserve', sub: 'Fallback', sees: { ip: 'ja, statisch', dom: 'ja', dev: 'nein' },
-      does: `Springt ein, wenn der Standard-Upstream nicht antwortet: ${flow.fallback.join(', ')}.` }
+    case 'devices': return { name: 'Devices', sub: 'Home network', sees: { ip: 'its own', dom: 'its own', dev: 'yes' },
+      does: 'DHCP hands AdGuard to devices as their DNS server. Anything that bypasses AdGuard (hard-coded DNS servers, DoH in the browser) does not show up here.' }
+    case 'adguard': return { name: 'AdGuard Home', short: 'AdGuard', sub: 'Filter · Cache', sees: { ip: 'stays at home', dom: 'yes', dev: 'yes' },
+      does: 'Blocks ads and trackers, answers repeats from the cache and custom names (rewrites) itself, and forwards the rest to the upstream.',
+      note: 'The query log stays at home.' }
+    case 'resolver': return { name: flow.resolverName || 'Resolver', sub: 'recursive · ' + (ups.join(', ') || 'local'), sees: { ip: 'stays at home', dom: 'yes', dev: 'no' },
+      does: `${flow.resolverName || 'The resolver'} runs on the firewall and resolves every domain itself: from the root servers via the TLD to the responsible nameserver. No third-party resolver sees all queries.`,
+      note: 'It has its own cache. The time shown here is what AdGuard measures for the answer.' }
+    case 'internet': return { name: 'Nameserver', sub: 'Root · TLD · Domain', sees: { ip: 'yes, static', dom: 'the part it is responsible for', dev: 'no' },
+      does: 'Root, TLD and domain nameservers answer the resolver\'s recursive queries. With QNAME minimisation each one only learns the part of the domain it needs.',
+      note: 'These queries go out in plaintext over port 53. The provider can read the domains; DNSSEC only protects against forged answers.' }
+    case 'upstream': return { name: ups.length === 1 ? upstreamName(ups[0]) : 'Upstreams', sub: (sealed ? 'encrypted' : 'plaintext') + (ups.length > 1 ? ' · ' + ups.length + ' servers' : ''),
+      sees: { ip: 'yes, static', dom: 'yes', dev: 'no' }, does: `AdGuard forwards everything that is not a cache hit or filter decision to: ${ups.join(', ') || '–'}${flow.mode ? ' (mode ' + flow.mode + ')' : ''}.`,
+      note: sealed ? 'Encrypted: the provider only sees that DNS traffic goes to this service.' : 'Plaintext: the provider can read every domain.' }
+    case 'fallback': return { name: flow.fallback.length === 1 ? upstreamName(flow.fallback[0]) : 'Fallback', sub: 'Fallback', sees: { ip: 'yes, static', dom: 'yes', dev: 'no' },
+      does: `Takes over when the default upstream does not answer: ${flow.fallback.join(', ')}.` }
   }
 }
 
@@ -198,14 +198,14 @@ export function layout(nodes: NodeId[], tall: boolean, flow: DnsFlowData): Recor
 
 export type Level = 'none' | 'meta' | 'content' | 'full'
 export const LEVEL: Record<Level, [string, 'warn' | 'acc' | 'bad' | undefined]> = {
-  none: ['sieht nichts', undefined], meta: ['nur Metadaten', 'warn'], content: ['Inhalt, keine Heim-IP', 'acc'], full: ['Inhalt + Heim-IP', 'bad'],
+  none: ['sees nothing', undefined], meta: ['metadata only', 'warn'], content: ['content, no home IP', 'acc'], full: ['content + home IP', 'bad'],
 }
 export type Persp = 'off' | 'isp' | 'ns'
 type View = { label: string; viewer?: NodeId; nodes: Partial<Record<string, Level>>; edges: Record<string, Level>; text: string }
 
 /** "who sees what" depends on the chain: computed from the flow instead of a fixed table */
 export function perspective(p: Persp, flow: DnsFlowData): View {
-  if (p === 'off') return { label: 'Ablauf', nodes: {}, edges: {}, text: '' }
+  if (p === 'off') return { label: 'Flow', nodes: {}, edges: {}, text: '' }
   const out = flow.special.filter((s) => !s.private)
   if (p === 'isp') {
     const nodes: Record<string, Level> = {}, edges: Record<string, Level> = {}
@@ -215,12 +215,12 @@ export function perspective(p: Persp, flow: DnsFlowData): View {
     if (flow.fallback.length) { const s = edgeSealed('adguard', 'fallback', flow); nodes.fallback = s ? 'meta' : 'full'; edges['adguard-fallback'] = s ? 'meta' : 'full' }
     for (const s of out) { nodes['sp:' + s.target] = 'full'; edges['adguard-sp:' + s.target] = 'full' }
     return { label: 'Provider', nodes, edges, text: flow.localResolver && fs
-      ? `Die DNS-Anfragen verlassen das Haus nur verschlüsselt (${flow.resolverForward?.tunnel ? 'WireGuard-Tunnel zu ' : 'DNS over TLS zu '}${upstreamName(flow.resolverForward!.addrs[0])}). Der Provider sieht Zeitpunkt und Menge, keine Domain. Weiter sichtbar bleiben die Ziel-IPs und meist der Servername (SNI) der eigentlichen Verbindungen.`
+      ? `DNS queries only leave the house encrypted (${flow.resolverForward?.tunnel ? 'WireGuard tunnel to ' : 'DNS over TLS to '}${upstreamName(flow.resolverForward!.addrs[0])}). The provider sees timing and volume, no domain. The destination IPs and usually the server name (SNI) of the actual connections remain visible.`
       : flow.localResolver
-      ? 'Der Resolver fragt die Nameserver im Klartext. Der Provider sieht dabei jede Domain, die nicht im Cache liegt, und die Heim-IP. Er sieht nicht, welches Gerät gefragt hat. Abhilfe wäre DNS over TLS zu einem Resolver, dem man vertraut. Dann sieht dieser Dienst die Domains statt des Providers.'
+      ? 'The resolver queries the nameservers in plaintext. The provider sees every domain that is not cached, plus the home IP, but not which device asked. DNS over TLS to a resolver you trust would fix this; that service then sees the domains instead of the provider.'
       : edgeSealed('adguard', 'upstream', flow)
-        ? 'Die Anfragen an den Upstream sind verschlüsselt. Der Provider sieht Zeitpunkt und Menge, keine Domain. Die eigentlichen Verbindungen danach verraten ihm aber meist den Servernamen (SNI).'
-        : 'Die Anfragen an den Upstream gehen im Klartext. Der Provider kann jede Domain mitlesen.' }
+        ? 'Queries to the upstream are encrypted. The provider sees timing and volume, no domain, but the connections that follow usually reveal the server name (SNI).'
+        : 'Queries to the upstream go out in plaintext. The provider can read every domain.' }
   }
   const nodes: Record<string, Level> = {}, edges: Record<string, Level> = {}
   const fwd = flow.localResolver ? flow.resolverForward : null
@@ -229,16 +229,16 @@ export function perspective(p: Persp, flow: DnsFlowData): View {
     nodes.internet = lv; edges['resolver-internet'] = lv
     for (const s of out) { nodes['sp:' + s.target] = 'full'; edges['adguard-sp:' + s.target] = 'full' }
     return { label: upstreamName(fwd.addrs[0]), viewer: 'internet', nodes, edges, text: fwd.tunnel
-      ? `${upstreamName(fwd.addrs[0])} sieht jede Domain, die nicht im Cache liegt, aber nicht deine Heim-IP: die Anfragen kommen durch den Tunnel. Zuordnen könnte er sie nur über das VPN-Konto. Die Nameserver im Internet sehen die Adresse des VPN-Servers.`
-      : `${upstreamName(fwd.addrs[0])} sieht jede Domain, die nicht im Cache liegt, zusammen mit deiner Heim-IP.` }
+      ? `${upstreamName(fwd.addrs[0])} sees every domain that is not cached, but not your home IP: queries arrive through the tunnel. It could only link them via the VPN account. The nameservers on the internet see the VPN server address.`
+      : `${upstreamName(fwd.addrs[0])} sees every domain that is not cached, together with your home IP.` }
   }
   if (flow.localResolver) { nodes.internet = 'full'; edges['resolver-internet'] = 'full' }
   else { nodes.upstream = 'full'; edges['adguard-upstream'] = 'full' }
   for (const s of out) { nodes['sp:' + s.target] = 'full'; edges['adguard-sp:' + s.target] = 'full' }
   return { label: flow.localResolver ? 'Nameserver' : 'Upstream', viewer: flow.localResolver ? 'internet' : 'upstream', nodes, edges,
     text: flow.localResolver
-      ? 'Jeder Nameserver sieht die Heim-IP und den Teil der Domain, für den er zuständig ist. Kein einzelner Dienst sieht alle Anfragen. Das ist der Vorteil eines eigenen rekursiven Resolvers.'
-      : 'Der Upstream sieht jede weitergeleitete Domain zusammen mit der Heim-IP, aber nicht das Gerät. Die Anfragen aus dem Cache sieht er nicht.' }
+      ? 'Each nameserver sees the home IP and the part of the domain it is responsible for. No single service sees all queries. That is the advantage of running your own recursive resolver.'
+      : 'The upstream sees every forwarded domain together with the home IP, but not the device. It does not see queries answered from the cache.' }
 }
 
 /** SVG path between two node centres (pixels): straight on the main line, soft curves for the branches */
@@ -253,9 +253,9 @@ export function edgePath(a: NodeId, b: NodeId, pa: [number, number], pb: [number
 export function pathLabel(q: DnsQuery, flow?: DnsFlowData): string {
   if (q.kind === 'blocked') return 'AdGuard'
   if (q.kind === 'cache') return 'AdGuard-Cache'
-  if (q.kind === 'local') return 'AdGuard · Rewrite / eigener Name'
-  if (q.kind === 'special') return upstreamName(q.target || q.upstream || 'Sonderweg') + (q.domain.endsWith('.arpa') ? ' · PTR' : '')
-  if (q.kind === 'fallback') return 'Reserve ' + upstreamName(q.upstream || '')
+  if (q.kind === 'local') return 'AdGuard · rewrite / custom name'
+  if (q.kind === 'special') return upstreamName(q.target || q.upstream || 'Special') + (q.domain.endsWith('.arpa') ? ' · PTR' : '')
+  if (q.kind === 'fallback') return 'Fallback ' + upstreamName(q.upstream || '')
   if (flow?.localResolver && flow.resolverForward) return (flow.resolverName || 'Resolver') + ' → ' + upstreamName(flow.resolverForward.addrs[0])
   return flow?.localResolver ? (flow.resolverName || 'Resolver') + ' → Nameserver' : upstreamName(q.upstream || 'Upstream')
 }

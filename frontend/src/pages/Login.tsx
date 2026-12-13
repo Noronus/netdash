@@ -17,14 +17,14 @@ export default function Login() {
         <div className="row" style={{ marginBottom: 6 }}>
           <span className="brand-mark" style={{ width: 40, height: 40, borderRadius: 12 }}><Globe size={22} /></span>
           <div>
-            <h2>Netzwerk</h2>
-            <div className="dim" style={{ fontSize: 13 }}>Anmelden mit deinem OPNsense-Konto</div>
+            <h2>Network</h2>
+            <div className="dim" style={{ fontSize: 13 }}>Sign in with your OPNsense account</div>
           </div>
         </div>
-        <label>Benutzername<input className="input" autoFocus autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} /></label>
-        <label>Passwort<input className="input" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} /></label>
+        <label>Username<input className="input" autoFocus autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} /></label>
+        <label>Password<input className="input" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} /></label>
         {err && <div className="err">{err}</div>}
-        <button className="btn primary" disabled={busy || !user || !pass} style={{ justifyContent: 'center', padding: '10px' }}>{busy ? 'Prüfe …' : 'Anmelden'}</button>
+        <button className="btn primary" disabled={busy || !user || !pass} style={{ justifyContent: 'center', padding: '10px' }}>{busy ? 'Checking …' : 'Sign in'}</button>
       </form>
     </div>
   )

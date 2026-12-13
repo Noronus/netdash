@@ -17,14 +17,14 @@ export function UpdateRow({ u, onClick }: { u: UpdateItem; onClick?: () => void 
   const Ic = u.update === true ? ArrowUpCircle : u.update === false ? CheckCircle2 : HelpCircle
   return (
     <div className={'upd' + (onClick ? ' click' : '')} onClick={onClick}
-      title={[u.note, u.error, u.checked ? 'geprüft ' + ago(u.checked) : ''].filter(Boolean).join(' · ')}>
+      title={[u.note, u.error, u.checked ? 'checked ' + ago(u.checked) : ''].filter(Boolean).join(' · ')}>
       <Ic size={17} className={'upd-ic ' + st} />
       <div className="col grow" style={{ gap: 1, minWidth: 0 }}>
         <span className="ell" style={{ fontWeight: 550 }}>{u.name}</span>
         <span className="dim ell" style={{ fontSize: 11.5 }}>
-          {u.update === true ? <><span className="mono">{u.current || '?'}</span> → <b className="mono" style={{ color: 'var(--warn)' }}>{u.latest || 'neu'}</b></>
+          {u.update === true ? <><span className="mono">{u.current || '?'}</span> → <b className="mono" style={{ color: 'var(--warn)' }}>{u.latest || 'new'}</b></>
             : <span className="mono">{u.current || '–'}</span>}
-          {u.update === false && ' · aktuell'}
+          {u.update === false && ' · up to date'}
           {u.error ? <span style={{ color: 'var(--bad)' }}> · {u.error}</span> : u.note ? ' · ' + u.note : ''}
         </span>
       </div>

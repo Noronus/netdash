@@ -16,15 +16,15 @@ export default function Settings() {
   useEffect(() => { load() }, [])
   return (
     <>
-      <Card title="Integrationen" icon={<Plug size={16} />}>
+      <Card title="Integrations" icon={<Plug size={16} />}>
         <div className="dim" style={{ fontSize: 13, marginBottom: 14 }}>
-          Zugangsdaten liegen nur auf der OPNsense (secrets.json, nur für root lesbar). Passwortfelder bleiben leer, solange du
-          nichts Neues einträgst. Beim Speichern wird die Verbindung zuerst getestet, Änderungen gelten sofort ohne Neustart.
+          Credentials are stored only on the OPNsense (secrets.json, readable by root only). Password fields stay empty until you
+          enter something new. On save the connection is tested first; changes take effect immediately without a restart.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))', gap: 14 }}>
           {(list || []).map((i) => <IntegCard key={i.name} i={i} onSaved={load} />)}
         </div>
-        {!list && <div className="empty">Lade …</div>}
+        {!list && <div className="empty">Loading …</div>}
       </Card>
     </>
   )
@@ -37,19 +37,19 @@ function IntegCard({ i, onSaved }: { i: Integ; onSaved: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const dirty = enabled !== i.enabled || i.fields.some((f) => (f.kind === 'text' ? vals[f.key] !== (f.value || '') : vals[f.key] !== ''))
   const st = i.status
-  const state: ['ok' | 'bad' | 'off' | 'warn', string] = !i.enabled ? ['off', 'deaktiviert']
-    : st.ok ? ['ok', 'aktiv' + (st.updated ? ' · ' + ago(st.updated) : '')]
-    : st.error === 'not configured' ? ['warn', 'nicht eingerichtet'] : st.error ? ['bad', st.error] : ['warn', 'noch keine Daten']
+  const state: ['ok' | 'bad' | 'off' | 'warn', string] = !i.enabled ? ['off', 'disabled']
+    : st.ok ? ['ok', 'active' + (st.updated ? ' · ' + ago(st.updated) : '')]
+    : st.error === 'not configured' ? ['warn', 'not set up'] : st.error ? ['bad', st.error] : ['warn', 'no data yet']
 
   async function run(kind: 'test' | 'save', force = false) {
     setBusy(kind); setMsg(null)
     try {
       const r = await api<{ ok: boolean; message: string; saved?: boolean }>(`/api/integrations/${i.name}${kind === 'test' ? '/test' : ''}`,
         { method: 'POST', body: JSON.stringify({ ...vals, enabled, force }) })
-      setMsg({ ok: r.ok, text: r.message + (kind === 'save' ? ' · gespeichert' : '') })
+      setMsg({ ok: r.ok, text: r.message + (kind === 'save' ? ' · saved' : '') })
       if (kind === 'save') onSaved()
     } catch (e: any) {
-      setMsg({ ok: false, text: e.message + (kind === 'save' ? ' · nicht gespeichert' : '') })
+      setMsg({ ok: false, text: e.message + (kind === 'save' ? ' · not saved' : '') })
     } finally { setBusy('') }
   }
 
@@ -58,9 +58,9 @@ function IntegCard({ i, onSaved }: { i: Integ; onSaved: () => void }) {
       <div className="row">
         <Dot t={state[0]} />
         <b className="grow">{i.label}</b>
-        {i.core ? <Badge>Kern</Badge> : (
+        {i.core ? <Badge>Core</Badge> : (
           <label className="check" style={{ padding: 0, alignSelf: 'center' }}>
-            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />aktiv
+            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />active
           </label>
         )}
       </div>
@@ -69,15 +69,15 @@ function IntegCard({ i, onSaved }: { i: Integ; onSaved: () => void }) {
       {i.fields.map((f) => (
         <label key={f.key}>{f.label}
           <input className={'input' + (f.kind === 'text' && f.key === 'url' ? ' mono' : '')} type={f.kind === 'secret' ? 'password' : 'text'}
-            autoComplete="off" value={vals[f.key]} placeholder={f.kind === 'secret' ? (f.set ? 'gespeichert, leer lassen = unverändert' : 'nicht gesetzt') : ''}
+            autoComplete="off" value={vals[f.key]} placeholder={f.kind === 'secret' ? (f.set ? 'saved, leave empty = unchanged' : 'not set') : ''}
             onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
         </label>
       ))}
       {msg && <div className={msg.ok ? '' : 'err'} style={{ fontSize: 12.5, color: msg.ok ? 'var(--ok)' : undefined }}>{msg.text}</div>}
       <div className="row" style={{ gap: 8 }}>
-        <button className="btn sm" disabled={!!busy} onClick={() => run('test')}><Zap size={13} />{busy === 'test' ? 'Teste …' : 'Verbindung testen'}</button>
-        <button className="btn sm primary" disabled={!!busy || !dirty} onClick={() => run('save')}><Save size={13} />{busy === 'save' ? 'Speichere …' : 'Speichern'}</button>
-        {msg && !msg.ok && dirty && <button className="btn sm ghost" onClick={() => run('save', true)}>trotzdem speichern</button>}
+        <button className="btn sm" disabled={!!busy} onClick={() => run('test')}><Zap size={13} />{busy === 'test' ? 'Testing …' : 'Test connection'}</button>
+        <button className="btn sm primary" disabled={!!busy || !dirty} onClick={() => run('save')}><Save size={13} />{busy === 'save' ? 'Saving …' : 'Save'}</button>
+        {msg && !msg.ok && dirty && <button className="btn sm ghost" onClick={() => run('save', true)}>save anyway</button>}
       </div>
     </div>
   )

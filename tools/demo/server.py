@@ -27,37 +27,37 @@ D = 86400
 NETS = {  # device: (descr, net, vlan)
     "igb1.untagged": ("LAN", "192.168.1.0/24", None),
     "vlan10": ("IoT", "192.168.10.0/24", 10),
-    "vlan20": ("Gäste", "192.168.20.0/24", 20),
+    "vlan20": ("Guests", "192.168.20.0/24", 20),
     "vlan30": ("Server", "192.168.30.0/24", 30),
 }
 SWITCH_PORTS = [  # name, form, speed when up, description
-    ("P1", "rj45", 2500, "Desktop"), ("P2", "rj45", 1000, "Drucker"), ("P3", "rj45", 0, ""),
-    ("P4", "rj45", 1000, "Kamera Einfahrt"), ("P5", "rj45", 2500, "Access Point"), ("P6", "rj45", 1000, "TV"),
-    ("P7", "rj45", 0, ""), ("P8", "rj45", 1000, "Konsole"), ("X1", "sfp", 10000, "NAS"), ("X2", "sfp", 10000, "Firewall"),
+    ("P1", "rj45", 2500, "Desktop"), ("P2", "rj45", 1000, "Printer"), ("P3", "rj45", 0, ""),
+    ("P4", "rj45", 1000, "Driveway camera"), ("P5", "rj45", 2500, "Access Point"), ("P6", "rj45", 1000, "TV"),
+    ("P7", "rj45", 0, ""), ("P8", "rj45", 1000, "Console"), ("X1", "sfp", 10000, "NAS"), ("X2", "sfp", 10000, "Firewall"),
 ]
 
 # name, icon, vendor, net, host, link, where, online, avg kbit/s down
 DEVICES = [
     ("Desktop", "desktop", "ASUSTek", "igb1.untagged", 20, "switch", "P1", True, 9000),
-    ("Laptop Anna", "laptop", "Apple", "igb1.untagged", 21, "wifi", "Zuhause", True, 4200),
-    ("Laptop Ben", "laptop", "Lenovo", "igb1.untagged", 22, "wifi", "Zuhause", True, 800),
-    ("iPhone Anna", "phone", "Apple", "igb1.untagged", 30, "wifi", "Zuhause", True, 1500),
-    ("Pixel Ben", "phone", "Google", "igb1.untagged", 31, "wifi", "Zuhause", True, 350),
-    ("iPad", "tablet", "Apple", "igb1.untagged", 32, "wifi", "Zuhause", False, 0),
-    ("Fernseher", "tv", "Samsung", "igb1.untagged", 40, "switch", "P6", True, 16000),
-    ("Spielkonsole", "game", "Sony", "igb1.untagged", 41, "switch", "P8", True, 300),
-    ("Drucker", "printer", "Brother", "igb1.untagged", 50, "switch", "P2", True, 2),
+    ("Laptop Anna", "laptop", "Apple", "igb1.untagged", 21, "wifi", "Home", True, 4200),
+    ("Laptop Ben", "laptop", "Lenovo", "igb1.untagged", 22, "wifi", "Home", True, 800),
+    ("iPhone Anna", "phone", "Apple", "igb1.untagged", 30, "wifi", "Home", True, 1500),
+    ("Pixel Ben", "phone", "Google", "igb1.untagged", 31, "wifi", "Home", True, 350),
+    ("iPad", "tablet", "Apple", "igb1.untagged", 32, "wifi", "Home", False, 0),
+    ("TV", "tv", "Samsung", "igb1.untagged", 40, "switch", "P6", True, 16000),
+    ("Game console", "game", "Sony", "igb1.untagged", 41, "switch", "P8", True, 300),
+    ("Printer", "printer", "Brother", "igb1.untagged", 50, "switch", "P2", True, 2),
     ("Access Point", "ap", "Ubiquiti", "igb1.untagged", 5, "switch", "P5", True, 40),
     ("Switch", "switch", "Realtek", "igb1.untagged", 4, None, None, True, 5),
     ("NAS", "nas", "Dell", "vlan30", 10, "switch", "X1", True, 2500),
     ("Home Assistant", "homeassistant", "QEMU/KVM VM", "vlan30", 11, "switch", "X1", True, 60),
     ("Mediaserver", "vm", "QEMU/KVM VM", "vlan30", 12, "switch", "X1", True, 6000),
-    ("Kamera Einfahrt", "camera", "Reolink", "vlan10", 20, "switch", "P4", True, 1),
-    ("Steckdose Waschmaschine", "plug", "Shelly", "vlan10", 30, "wifi", "IoT", True, 1),
-    ("Steckdose Büro", "plug", "Shelly", "vlan10", 31, "wifi", "IoT", True, 1),
-    ("Wechselrichter", "solar", "Espressif", "vlan10", 32, "wifi", "IoT", True, 2),
-    ("Lautsprecher Küche", "speaker", "Sonos", "vlan10", 33, "wifi", "IoT", True, 90),
-    ("Gast-Handy", "phone", "Samsung", "vlan20", 100, "wifi", "Gäste", True, 700),
+    ("Driveway camera", "camera", "Reolink", "vlan10", 20, "switch", "P4", True, 1),
+    ("Washer plug", "plug", "Shelly", "vlan10", 30, "wifi", "IoT", True, 1),
+    ("Office plug", "plug", "Shelly", "vlan10", 31, "wifi", "IoT", True, 1),
+    ("Inverter", "solar", "Espressif", "vlan10", 32, "wifi", "IoT", True, 2),
+    ("Kitchen speaker", "speaker", "Sonos", "vlan10", 33, "wifi", "IoT", True, 90),
+    ("Guest phone", "phone", "Samsung", "vlan20", 100, "wifi", "Guests", True, 700),
     ("Router (Modem)", "router", "AVM", "wan", 1, None, None, True, 0),
 ]
 
@@ -88,7 +88,7 @@ def build_devices(t):
         if link == "wifi":
             wifi = {"essid": where, "ap_mac": mac(9), "radio": "6e" if i % 3 == 0 else "na", "channel": 37 if i % 3 == 0 else 44,
                     "signal": -48 - (i * 7) % 25, "rssi": 48, "satisfaction": 98 - (i * 3) % 20, "tx_rate": 1200000, "rx_rate": 860000,
-                    "uptime": 3 * H + i * 600, "assoc_time": int(t - 3 * H), "proto": "ax", "guest": where == "Gäste", "ap": "Access Point"}
+                    "uptime": 3 * H + i * 600, "assoc_time": int(t - 3 * H), "proto": "ax", "guest": where == "Guests", "ap": "Access Point"}
             attach = {"kind": "wifi", "ap": "Access Point", "ap_mac": mac(9), "ssid": where, "port": "P5"}
         elif link == "switch":
             sp = next(p for p in SWITCH_PORTS if p[0] == where)
@@ -141,7 +141,7 @@ def build_interfaces(t, devs):
         if vlan is None:
             row["untagged"] = True
         rows.append(row)
-    rows.append({"device": "wg0", "netif": "wg0", "ifname": "opt5", "descr": "wg_unterwegs", "nets": ["10.10.0.0/24"], "wan": False,
+    rows.append({"device": "wg0", "netif": "wg0", "ifname": "opt5", "descr": "wg_roaming", "nets": ["10.10.0.0/24"], "wan": False,
                  "parent": None, "vlan": None, "kind": "vpn", "rx": wave(30000, 1, t), "tx": wave(90000, 2, t), "status": "up",
                  "media": "", "addr4": "10.10.0.1", "addr6": ""})
     rows.append({"device": "lo0", "netif": "lo0", "ifname": "lo0", "descr": "Loopback", "nets": ["127.0.0.0/8"], "wan": False,
@@ -184,12 +184,12 @@ def build_full():
                       "stddev": "0.6 ms", "monitor": "192.168.178.1", "status_translated": "Online"}],
         "services": [{"id": n, "locked": 0, "running": 0 if n == "ntopng" else 1, "description": d, "name": n} for n, d in [
             ("AdGuardHome", "AdGuardHome"), ("configd", "System Configuration Daemon"), ("cron", "Cron"), ("dnsmasq", "Dnsmasq DNS/DHCP"),
-            ("netdash", "netdash Netzwerk-Dashboard"), ("nginx", "nginx"), ("ntpd", "Network Time Daemon"), ("openssh", "Secure Shell Daemon"),
+            ("netdash", "netdash network dashboard"), ("nginx", "nginx"), ("ntpd", "Network Time Daemon"), ("openssh", "Secure Shell Daemon"),
             ("syslog-ng", "Syslog-ng Daemon"), ("webgui", "Web GUI"), ("wireguard", "WireGuard"), ("ntopng", "ntopng")]],
         "wireguard": [
-            {"if": "wg0", "type": "interface", "public-key": "dGVzdGtleQ==", "listen-port": "51820", "status": "up", "name": "wg_unterwegs", "ifname": "opt5"},
+            {"if": "wg0", "type": "interface", "public-key": "dGVzdGtleQ==", "listen-port": "51820", "status": "up", "name": "wg_roaming", "ifname": "opt5"},
             {"if": "wg0", "type": "peer", "public-key": "cGVlcjE=", "endpoint": "198.51.100.77:41022", "allowed-ips": "10.10.0.2/32",
-             "transfer-rx": 182 << 20, "transfer-tx": 1900 << 20, "latest-handshake": int(t - 40), "latest-handshake-age": 40, "name": "Handy Anna"},
+             "transfer-rx": 182 << 20, "transfer-tx": 1900 << 20, "latest-handshake": int(t - 40), "latest-handshake-age": 40, "name": "Anna’s phone"},
             {"if": "wg0", "type": "peer", "public-key": "cGVlcjI=", "endpoint": "", "allowed-ips": "10.10.0.3/32",
              "transfer-rx": 0, "transfer-tx": 0, "latest-handshake": 0, "latest-handshake-age": None, "name": "Laptop Ben"}],
         "netbird": {"ip": "100.92.0.1/16", "fqdn": "opnsense.netbird.cloud", "management": True, "signal": True, "version": "0.36.0",
@@ -197,11 +197,11 @@ def build_full():
                                "latency_ms": 14.2, "rx": 1900 << 20, "tx": 4100 << 20, "handshake": "2026-11-18T12:00:00Z", "since": ""},
                               {"name": "laptop-anna", "fqdn": "laptop-anna.netbird.cloud", "ip": "100.92.0.3", "status": "Connecting",
                                "type": "", "latency_ms": 0, "rx": 0, "tx": 0, "handshake": "", "since": ""}]},
-        "gatus": [{"key": "%s_%s" % (g, n), "name": n, "group": g, "ok": n != "Drucker", "uptime": 99.9 if n != "Drucker" else 81.0,
-                   "ms": ms, "hist": [True] * 18 + ([True, True] if n != "Drucker" else [False, False]), "t": "", "errors": None}
-                  for g, n, ms in [("Internet", "Cloudflare DNS", 9), ("Internet", "Quad9", 11), ("Dienste", "Home Assistant", 23),
-                                   ("Dienste", "Mediaserver", 41), ("Dienste", "NAS Web", 18), ("Netzwerk", "Access Point", 2),
-                                   ("Netzwerk", "Switch", 3), ("Netzwerk", "Drucker", 0)]],
+        "gatus": [{"key": "%s_%s" % (g, n), "name": n, "group": g, "ok": n != "Printer", "uptime": 99.9 if n != "Printer" else 81.0,
+                   "ms": ms, "hist": [True] * 18 + ([True, True] if n != "Printer" else [False, False]), "t": "", "errors": None}
+                  for g, n, ms in [("Internet", "Cloudflare DNS", 9), ("Internet", "Quad9", 11), ("Services", "Home Assistant", 23),
+                                   ("Services", "Mediaserver", 41), ("Services", "NAS Web", 18), ("Network", "Access Point", 2),
+                                   ("Network", "Switch", 3), ("Network", "Printer", 0)]],
         "unraid": {"ip": "192.168.30.10", "zfs": True, "hostname": "tower", "boot": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t - 20 * D)),
                    "cpu_model": "AMD Ryzen 7 5700G", "threads": 16, "cpu": round(11 + 5 * math.sin(t / 40), 1),
                    "mem": {"total": 64 << 30, "used": 22 << 30, "available": 42 << 30, "percentTotal": 34.0, "swapTotal": 0, "swapUsed": 0},
@@ -215,12 +215,12 @@ def build_full():
                            "radios": [{"radio": "ng", "channel": 6, "cu": 31, "clients": 3, "tx_power": 17},
                                       {"radio": "na", "channel": 44, "cu": 18, "clients": 4, "tx_power": 20},
                                       {"radio": "6e", "channel": 37, "cu": 6, "clients": 2, "tx_power": 22}], "ports": []}],
-        "wlans": [{"id": "w1", "name": "Zuhause", "enabled": True, "hidden": False, "security": "wpapsk", "wpa": "wpa3", "bands": ["2g", "5g", "6e"], "guest": False, "pass": None, "has_pass": True},
+        "wlans": [{"id": "w1", "name": "Home", "enabled": True, "hidden": False, "security": "wpapsk", "wpa": "wpa3", "bands": ["2g", "5g", "6e"], "guest": False, "pass": None, "has_pass": True},
                   {"id": "w2", "name": "IoT", "enabled": True, "hidden": True, "security": "wpapsk", "wpa": "wpa2", "bands": ["2g"], "guest": False, "pass": None, "has_pass": True},
-                  {"id": "w3", "name": "Gäste", "enabled": True, "hidden": False, "security": "wpapsk", "wpa": "wpa2", "bands": ["2g", "5g"], "guest": True, "pass": None, "has_pass": True}],
+                  {"id": "w3", "name": "Guests", "enabled": True, "hidden": False, "security": "wpapsk", "wpa": "wpa2", "bands": ["2g", "5g"], "guest": True, "pass": None, "has_pass": True}],
         "wifi_blocked": [],
         "switch": {"name": "Switch", "model": "8x2.5G+2x10G web managed", "mac": mac(10), "ip": "192.168.1.4", "fw": "1.0.2",
-                   "uptime": "9 Tage, 4 Std.", "serial": "DEMO0001", "ports": switch_ports, "unsaved": False, "uplink": "X2"},
+                   "uptime": "9 days, 4 h", "serial": "DEMO0001", "ports": switch_ports, "unsaved": False, "uplink": "X2"},
         "vps": {"wan_ip": "198.51.100.25", "forwards_file": "/etc/netdash-vps/forwards.json",
                 "forwards": [{"proto": "tcp", "port": 25565, "to_ip": "192.168.30.20", "to_port": 25565, "comment": "Minecraft", "enabled": True, "packets": 182340, "bytes": 912 << 20},
                              {"proto": "udp", "port": 34197, "to_ip": "192.168.30.21", "to_port": 34197, "comment": "Factorio", "enabled": False, "packets": 0, "bytes": 0}],
@@ -234,7 +234,7 @@ def build_full():
                                                                   "keepalive": None, "handshake": 0, "rx": None, "tx": None}]}],
                 "wg_defaults": {"home_routes": "192.168.0.0/16", "dns": "192.168.1.1", "tun_net": "10.99.0.0/24", "ports": "51820-51899"}},
         "vps_ifaces": [
-            {"name": "eth0", "kind": "public", "label": "Internet (öffentlich)", "state": "UP", "mtu": 1500, "addrs": ["198.51.100.25/32", "2001:db8:99::1/128"],
+            {"name": "eth0", "kind": "public", "label": "Internet (public)", "state": "UP", "mtu": 1500, "addrs": ["198.51.100.25/32", "2001:db8:99::1/128"],
              "rx": wave(90000, 4, t), "tx": wave(70000, 5, t), "rx_total": 61 << 30, "tx_total": 55 << 30, "rx_drop": 0, "tx_drop": 0, "t": int(t),
              "today_rx": 2 << 30, "today_tx": 1 << 30, "month_rx": 40 << 30, "month_tx": 31 << 30},
             {"name": "wg-anna", "kind": "wireguard", "label": "WireGuard anna", "state": "UNKNOWN", "mtu": 1420, "addrs": ["10.99.0.1/30"],
@@ -295,9 +295,9 @@ def dns_flow(devs, t):
             "upstreams": ["192.168.1.1:54"], "fallback": [], "mode": "load_balance", "localResolver": True, "resolverName": "Unbound",
             "special": [{"target": "9.9.9.9", "count": win["targets"]["9.9.9.9"], "ms": 26.9, "ptr": True,
                          "domains": ["12.1.168.192.in-addr.arpa"], "clients": [], "private": False}],
-            "hops": [{"id": "adguard", "state": "ok", "ms": 0.2, "detail": "Cache-Antworten"},
+            "hops": [{"id": "adguard", "state": "ok", "ms": 0.2, "detail": "Cache answers"},
                      {"id": "resolver", "state": "ok", "ms": 41.5, "detail": "192.168.1.1:54"},
-                     {"id": "sp:9.9.9.9", "state": "ok", "ms": 26.9, "detail": "Reverse-Lookups (PTR)"}]}
+                     {"id": "sp:9.9.9.9", "state": "ok", "ms": 26.9, "detail": "Reverse lookups (PTR)"}]}
 
 
 def dns_stats(devs, t):
@@ -433,15 +433,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json({"installed": True, "servers": [{"id": 1, "name": "Example Server", "location": "Berlin"}],
                                    "history": SPEEDTESTS, "running": False})
         if p == "/api/gatus/endpoints":
-            return self.send_json({"available": True, "endpoints": [], "groups": ["Internet", "Dienste", "Netzwerk"]})
+            return self.send_json({"available": True, "endpoints": [], "groups": ["Internet", "Services", "Network"]})
         if p == "/api/firewall/rules":
             return self.send_json({"rules": FW_RULES, "txn": {"status": "idle", "pending": 0, "can_undo": False, "remaining": None, "history": []}})
         if p == "/api/firewall/log":
             t = int(time.time())
-            ents = [{"seq": 1000 + k, "t": t - k * 3, "if": ["IoT", "Gäste", "WAN"][k % 3], "action": "block" if k % 4 == 0 else "pass",
+            ents = [{"seq": 1000 + k, "t": t - k * 3, "if": ["IoT", "Guests", "WAN"][k % 3], "action": "block" if k % 4 == 0 else "pass",
                      "dir": "in", "proto": ["tcp", "udp"][k % 2], "src": ["192.168.10.31", "192.168.20.100", "203.0.113.77"][k % 3],
                      "dst": ["192.168.1.20", "1.1.1.1", "192.168.178.2"][k % 3], "sport": str(40000 + k), "dport": ["443", "53", "22"][k % 3],
-                     "rule": "IoT: keine privaten Netze" if k % 4 == 0 else "IoT: Internet"} for k in range(40)]
+                     "rule": "IoT: no private networks" if k % 4 == 0 else "IoT: Internet"} for k in range(40)]
             return self.send_json({"entries": ents, "seq": 1040, "stats": {"pass": 1832, "block": 214, "top_src": [["203.0.113.77", 120]]}})
         if p == "/api/adguard/filtering":
             return self.send_json({"enabled": True, "interval": 24, "protection": True, "user_rules": ["||ads.example.net^"],
@@ -484,10 +484,10 @@ def _rule(seq, iface, action, src, dst, dport, descr, pk=0, proto="any"):
 
 
 FW_RULES = [_rule(10, "IoT", "pass", "IoT net", "This Firewall", "53", "IoT: DNS", 18230, "TCP/UDP"),
-            _rule(20, "IoT", "block", "IoT net", "RFC1918", "", "IoT: keine privaten Netze", 4421),
+            _rule(20, "IoT", "block", "IoT net", "RFC1918", "", "IoT: no private networks", 4421),
             _rule(30, "IoT", "pass", "IoT net", "any", "", "IoT: Internet", 90210),
-            _rule(40, "Gäste", "block", "Gäste net", "RFC1918", "", "Gäste: nur Internet", 1310),
-            _rule(50, "Gäste", "pass", "Gäste net", "any", "", "Gäste: Internet", 22018),
+            _rule(40, "Guests", "block", "Guests net", "RFC1918", "", "Guests: internet only", 1310),
+            _rule(50, "Guests", "pass", "Guests net", "any", "", "Guests: Internet", 22018),
             _rule(60, "LAN", "pass", "LAN net", "any", "", "LAN: alles erlaubt", 1820331)]
 
 

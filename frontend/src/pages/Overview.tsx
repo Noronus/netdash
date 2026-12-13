@@ -54,35 +54,35 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
           act={mainGw ? <Badge t={mainGw.status_translated === 'Online' ? 'ok' : 'bad'}>{mainGw.status_translated}</Badge> : null}>
           <div className="kpi">
             <div className="v num" style={{ color: 'var(--down)' }}>{dv}<small>{du}</small></div>
-            <div className="s"><span style={{ color: 'var(--up)' }}>↑ {uv} {uu}</span>{mainGw && <span>Ping {mainGw.delay}</span>}{mainGw && mainGw.loss !== '0.0 %' && <span>Verlust {mainGw.loss}</span>}</div>
+            <div className="s"><span style={{ color: 'var(--up)' }}>↑ {uv} {uu}</span>{mainGw && <span>Ping {mainGw.delay}</span>}{mainGw && mainGw.loss !== '0.0 %' && <span>Loss {mainGw.loss}</span>}</div>
           </div>
           <div style={{ marginTop: 8 }}><Sparkline data={wh.down.slice(-90).map((p) => p[1])} color="var(--down)" /></div>
         </Card>
 
-        <Card className="c2" title="Geräte" icon={<MonitorSmartphone size={16} />} onClick={() => go('devices')}>
+        <Card className="c2" title="Devices" icon={<MonitorSmartphone size={16} />} onClick={() => go('devices')}>
           <div className="kpi">
             <div className="v">{online.length}<small>online</small></div>
-            <div className="s"><span>{wifi} WLAN</span><span>{online.length - wifi} LAN/sonst.</span><span>{devs.length - online.length} offline</span></div>
+            <div className="s"><span>{wifi} Wi-Fi</span><span>{online.length - wifi} LAN/other</span><span>{devs.length - online.length} offline</span></div>
           </div>
           <div style={{ marginTop: 12 }}><Meter value={online.length} max={devs.length} /></div>
         </Card>
 
         <Card className="c2" title="DNS" icon={<ShieldCheck size={16} />} onClick={() => go('dns')}
-          act={ag ? <Badge t={ag.protection ? 'ok' : 'warn'}>{ag.protection ? 'Schutz an' : 'Schutz aus'}</Badge> : null}>
+          act={ag ? <Badge t={ag.protection ? 'ok' : 'warn'}>{ag.protection ? 'Protection on' : 'Protection off'}</Badge> : null}>
           {ag ? (
             <div className="kpi">
-              <div className="v">{num(ag.queries)}<small>Anfragen</small></div>
-              <div className="s"><span>{pct((100 * ag.blocked) / Math.max(ag.queries, 1), 1)} blockiert</span><span>Ø {ag.avg_ms} ms</span></div>
+              <div className="v">{num(ag.queries)}<small>queries</small></div>
+              <div className="s"><span>{pct((100 * ag.blocked) / Math.max(ag.queries, 1), 1)} blocked</span><span>Ø {ag.avg_ms} ms</span></div>
               <div style={{ marginTop: 8 }}><Sparkline data={ag.series_q.slice(-24)} color="var(--violet)" /></div>
             </div>
           ) : <SrcError src={full.sources.adguard} label="AdGuard" />}
         </Card>
 
         <Card className="c2" title="Monitoring" icon={<Activity size={16} />} onClick={() => go('services')}
-          act={<Badge t={gBad.length ? 'bad' : 'ok'}>{gBad.length ? gBad.length + ' Fehler' : 'alles ok'}</Badge>}>
+          act={<Badge t={gBad.length ? 'bad' : 'ok'}>{gBad.length ? gBad.length + ' errors' : 'all ok'}</Badge>}>
           <div className="kpi">
-            <div className="v">{gatus.length - gBad.length}<small>/ {gatus.length} erreichbar</small></div>
-            <div className="s">{gBad.length ? gBad.slice(0, 3).map((g) => <span key={g.key} style={{ color: 'var(--bad)' }}>{g.name}</span>) : <span>Gatus · {svc.filter((x) => x.running).length}/{svc.length} Dienste laufen</span>}</div>
+            <div className="v">{gatus.length - gBad.length}<small>/ {gatus.length} reachable</small></div>
+            <div className="s">{gBad.length ? gBad.slice(0, 3).map((g) => <span key={g.key} style={{ color: 'var(--bad)' }}>{g.name}</span>) : <span>Gatus · {svc.filter((x) => x.running).length}/{svc.length} services running</span>}</div>
           </div>
         </Card>
 
@@ -90,7 +90,7 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
           act={nb ? <Badge t={nb.management ? 'ok' : 'bad'}>NetBird</Badge> : null}>
           <div className="kpi">
             <div className="v">{nbConn}<small>/ {nb?.peers.length || 0} Peers</small></div>
-            <div className="s"><span>WireGuard {wgUp}/{wgPeers.length} aktiv</span></div>
+            <div className="s"><span>WireGuard {wgUp}/{wgPeers.length} active</span></div>
           </div>
         </Card>
 
@@ -98,7 +98,7 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
           {sys && (
             <div className="kpi">
               <div className="v num">{pct(sys.cpu)}<small>CPU</small></div>
-              <div className="s"><span>RAM {pct((100 * sys.mem_used) / sys.mem_total)}</span>{sys.temps[0] && <span>{sys.temps[0].c.toFixed(0)} °C</span>}<span>{num(sys.pf_states)} States</span></div>
+              <div className="s"><span>RAM {pct((100 * sys.mem_used) / sys.mem_total)}</span>{sys.temps[0] && <span>{sys.temps[0].c.toFixed(0)} °C</span>}<span>{num(sys.pf_states)} states</span></div>
               <div style={{ marginTop: 8 }}><Sparkline data={sys.cpu_hist.slice(-90).map((p) => p[1])} color="var(--accent)" /></div>
             </div>
           )}
@@ -106,14 +106,14 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
       </div>
 
       <div className="grid">
-        <Card className="c8" fill title="Internet-Durchsatz" icon={<Globe size={16} />}
-          act={<div className="legend"><span><i style={{ background: 'var(--down)' }} />Download</span><span><i style={{ background: 'var(--up)' }} />Upload</span><span className="dim">letzte 15 Min</span></div>}>
+        <Card className="c8" fill title="Internet throughput" icon={<Globe size={16} />}
+          act={<div className="legend"><span><i style={{ background: 'var(--down)' }} />Download</span><span><i style={{ background: 'var(--up)' }} />Upload</span><span className="dim">last 15 min</span></div>}>
           <AreaChart h={260} grow fmt={rate} series={[
             { label: 'Download', color: 'var(--down)', data: wh.down },
             { label: 'Upload', color: 'var(--up)', data: wh.up },
           ]} />
         </Card>
-        <Card className="c4" title="Aktivste Geräte jetzt" icon={<MonitorSmartphone size={16} />} flush>
+        <Card className="c4" title="Most active devices now" icon={<MonitorSmartphone size={16} />} flush>
           <div className="list">
             {top.map((d) => (
               <div key={d.mac} className="li click" onClick={() => openDevice(d.mac)}>
@@ -124,13 +124,13 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
                 </div>
               </div>
             ))}
-            {!top.length && <div className="empty">Keine Aktivität</div>}
+            {!top.length && <div className="empty">No activity</div>}
           </div>
         </Card>
       </div>
 
       <div className="grid">
-        <Card className="c8" fill title="Netzwerke" icon={<Network size={16} />} act={<a onClick={() => go('networks')} style={{ cursor: 'pointer' }}>Alle</a>}>
+        <Card className="c8" fill title="Networks" icon={<Network size={16} />} act={<a onClick={() => go('networks')} style={{ cursor: 'pointer' }}>All</a>}>
           <div className="tiles">
             {lans.map((i) => {
               const vp = i.kind === 'vpn' ? vpnPeers(full, i) : null
@@ -139,7 +139,7 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
               return (
                 <div key={i.device} className="card click tile" style={{ background: 'var(--surface-2)', boxShadow: 'none' }} onClick={() => vp ? go('vpn') : go('devices', undefined, 'net:' + i.descr)}>
                   <div className="card-b" style={{ padding: 12 }}>
-                    <div className="row"><b className="grow ell">{i.descr}</b>{vp ? <span className="dim" style={{ fontSize: 11.5 }}>{vp.label}</span> : i.vlan ? <span className="dim" style={{ fontSize: 11.5 }}>VLAN {i.vlan}</span> : i.untagged ? <span className="dim" style={{ fontSize: 11.5 }}>untagged</span> : null}<span className={'badge' + (vp && vp.up ? ' ok' : '')} title={vp ? `${vp.up} von ${vp.total} Peers aktiv` : 'Geräte online'}>{n}</span></div>
+                    <div className="row"><b className="grow ell">{i.descr}</b>{vp ? <span className="dim" style={{ fontSize: 11.5 }}>{vp.label}</span> : i.vlan ? <span className="dim" style={{ fontSize: 11.5 }}>VLAN {i.vlan}</span> : i.untagged ? <span className="dim" style={{ fontSize: 11.5 }}>untagged</span> : null}<span className={'badge' + (vp && vp.up ? ' ok' : '')} title={vp ? `${vp.up} of ${vp.total} peers active` : 'Devices online'}>{n}</span></div>
                     <div className="dim mono" style={{ fontSize: 11.5, margin: '2px 0 6px' }}>{i.nets.find((x) => !x.includes(':')) || i.device}</div>
                     <Sparkline data={h} h={26} color="var(--accent)" grow />
                     <div className="row" style={{ justifyContent: 'space-between', marginTop: 4, fontSize: 12 }}>
@@ -151,7 +151,7 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
             })}
           </div>
         </Card>
-        <Card className="c4" title="Meiste Daten heute" icon={<HardDrive size={16} />} flush>
+        <Card className="c4" title="Most data today" icon={<HardDrive size={16} />} flush>
           <div className="list">
             {topToday.map((d) => (
               <div key={d.mac} className="li click" onClick={() => openDevice(d.mac)}>
@@ -167,7 +167,7 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
       </div>
 
       <div className="grid">
-        <Card className="c4" title="OPNsense-Dienste" icon={<Activity size={16} />} act={<Badge t={svcDown.length ? 'bad' : 'ok'}>{svc.length - svcDown.length}/{svc.length}</Badge>}>
+        <Card className="c4" title="OPNsense services" icon={<Activity size={16} />} act={<Badge t={svcDown.length ? 'bad' : 'ok'}>{svc.length - svcDown.length}/{svc.length}</Badge>}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '6px 12px' }}>
             {[...svcDown, ...svc.filter((x) => x.running)].slice(0, 16).map((x) => (
               <div key={x.id} className="row gap6" style={{ fontSize: 12.5 }}><Dot t={x.running ? 'ok' : 'bad'} /><span className="ell">{x.description}</span></div>
@@ -175,7 +175,7 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
           </div>
         </Card>
         <Card className="c4" title={'Unraid' + (un ? ' · ' + un.hostname : '')} icon={<HardDrive size={16} />} onClick={() => go('servers')}
-          act={un ? <Badge t={un.array_state === 'STARTED' ? 'ok' : 'warn'}>{un.array_state === 'STARTED' ? 'läuft' : un.array_state}</Badge> : null}>
+          act={un ? <Badge t={un.array_state === 'STARTED' ? 'ok' : 'warn'}>{un.array_state === 'STARTED' ? 'running' : un.array_state}</Badge> : null}>
           {un ? (
             <div className="col" style={{ gap: 10 }}>
               <div className="row"><span className="dim" style={{ width: 70 }}>CPU</span><div className="grow"><Meter value={un.cpu} t={tone(un.cpu, 70, 90)} /></div><span className="num" style={{ width: 52, textAlign: 'right' }}>{pct(un.cpu)}</span></div>
@@ -183,11 +183,11 @@ export default function Overview({ full, ifHist }: { full: Full; ifHist: Record<
               {un.pools.filter((p) => p.fs_size).map((p) => (
                 <div key={p.name} className="row"><span className="dim ell" style={{ width: 70 }}>{p.name}</span><div className="grow"><Meter value={p.fs_used || 0} max={p.fs_size || 1} t={tone((100 * (p.fs_used || 0)) / (p.fs_size || 1), 80, 92)} /></div><span className="num" style={{ width: 52, textAlign: 'right' }}>{pct((100 * (p.fs_used || 0)) / (p.fs_size || 1))}</span></div>
               ))}
-              <div className="dim" style={{ fontSize: 12.5 }}>{un.containers.filter((c) => c.state === 'RUNNING').length} von {un.containers.length} Containern laufen</div>
+              <div className="dim" style={{ fontSize: 12.5 }}>{un.containers.filter((c) => c.state === 'RUNNING').length} of {un.containers.length} containers running</div>
             </div>
           ) : <SrcError src={full.sources.unraid} label="Unraid" />}
         </Card>
-        <Card className="c4" title="Blockiert (24 Std)" icon={<ShieldCheck size={16} />} flush act={<a style={{ cursor: 'pointer' }} onClick={() => go('dns')}>DNS</a>}>
+        <Card className="c4" title="Blocked (24 h)" icon={<ShieldCheck size={16} />} flush act={<a style={{ cursor: 'pointer' }} onClick={() => go('dns')}>DNS</a>}>
           {full.dns_top ? <DomainList rows={full.dns_top.blocked.slice(0, 7)} bad /> : <div className="card-b"><SrcError src={full.sources.adguard} label="AdGuard" /></div>}
         </Card>
       </div>
@@ -202,17 +202,17 @@ function Updates({ full }: { full: Full }) {
   if (!items.length) return null
   const n = items.filter((u) => u.update).length
   const check = async () => {
-    setBusy('läuft …')
-    try { await api('/api/updates/check', { method: 'POST', body: '{}' }); setBusy('Prüfung gestartet, OPNsense braucht etwa eine Minute') }
-    catch (e: any) { setBusy('Fehler: ' + e.message) }
+    setBusy('working …')
+    try { await api('/api/updates/check', { method: 'POST', body: '{}' }); setBusy('Check started, OPNsense needs about a minute') }
+    catch (e: any) { setBusy('Error: ' + e.message) }
   }
   return (
     <div className="grid">
       <Card className="c12" title="Updates" icon={<ArrowUpCircle size={16} />}
         act={<div className="row gap6">
           {busy && <span className="dim" style={{ fontSize: 12 }}>{busy}</span>}
-          <Badge t={n ? 'warn' : 'ok'}>{n ? `${n} verfügbar` : 'alles aktuell'}</Badge>
-          <button className="btn sm" onClick={check}>Jetzt prüfen</button>
+          <Badge t={n ? 'warn' : 'ok'}>{n ? `${n} available` : 'all up to date'}</Badge>
+          <button className="btn sm" onClick={check}>Check now</button>
         </div>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8 }}>
           {items.map((u) => {

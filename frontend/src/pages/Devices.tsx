@@ -13,7 +13,7 @@ const ipKey = (ip?: string | null) => (ip || '999.999.999.999').split('.').map((
 export function linkCell(d: Device) {
   if (d.link === 'wifi' && d.wifi) {
     return (
-      <span className="row gap6" title={`${d.wifi.ap || ''} · ${radio(d.wifi.radio)} · Kanal ${d.wifi.channel}`}>
+      <span className="row gap6" title={`${d.wifi.ap || ''} · ${radio(d.wifi.radio)} · Channel ${d.wifi.channel}`}>
         <Signal dbm={d.wifi.signal} /><span className="ell" style={{ maxWidth: 130 }}>{d.wifi.essid}</span>
       </span>
     )
@@ -76,31 +76,31 @@ export default function Devices({ full, q }: { full: Full; q?: string }) {
   return (
     <>
       <div className="filters">
-        <Seg value={status} onChange={setStatus} options={[['online', `Online ${onCount}`], ['all', `Alle ${full.devices.length}`], ['offline', `Offline ${full.devices.length - onCount}`]]} />
-        <Seg value={link} onChange={setLink} options={[['all', `Alle ${base.length}`], ['wifi', `WLAN ${nWifi}`], ['wired', `LAN ${base.length - nWifi}`]]} />
+        <Seg value={status} onChange={setStatus} options={[['online', `Online ${onCount}`], ['all', `All ${full.devices.length}`], ['offline', `Offline ${full.devices.length - onCount}`]]} />
+        <Seg value={link} onChange={setLink} options={[['all', `All ${base.length}`], ['wifi', `Wi-Fi ${nWifi}`], ['wired', `LAN ${base.length - nWifi}`]]} />
         <select className="input" value={netFilter} onChange={(e) => { setNet(e.target.value); if (q?.startsWith('net:')) go('devices') }}>
-          <option value="">Alle Netze</option>
+          <option value="">All networks</option>
           {nets.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
-        {q && <button className="btn sm ghost" onClick={() => go('devices')}>Suche „{q}“ entfernen ✕</button>}
-        <span className="dim" style={{ marginLeft: 'auto' }}>{list.length} Geräte</span>
+        {q && <button className="btn sm ghost" onClick={() => go('devices')}>Clear search “{q}” ✕</button>}
+        <span className="dim" style={{ marginLeft: 'auto' }}>{list.length} devices</span>
       </div>
       <Card flush>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                {th('name', 'Gerät')}
+                {th('name', 'Device')}
                 {th('ip', 'IP')}
                 <th className="hide-m hide-l">MAC</th>
-                {th('network', 'Netz')}
-                <th>Anschluss</th>
+                {th('network', 'Network')}
+                <th>Connection</th>
                 {th('down', 'Download', true)}
                 {th('up', 'Upload', true)}
-                {th('today', 'Heute', true)}
-                {th('month', 'Monat', true)}
-                {th('dns', 'DNS 24 Std', true)}
-                {th('since', 'Verbunden seit', true)}
+                {th('today', 'Today', true)}
+                {th('month', 'Month', true)}
+                {th('dns', 'DNS 24 h', true)}
+                {th('since', 'Connected since', true)}
               </tr>
             </thead>
             <tbody>
@@ -110,7 +110,7 @@ export default function Devices({ full, q }: { full: Full; q?: string }) {
                     <div className="row">
                       <DevIcon icon={d.icon || d.icon_auto} on={d.online} />
                       <div className="col" style={{ gap: 0 }}>
-                        <b className="ell" style={{ maxWidth: 230 }}>{d.name}{d.blocked && <span className="badge bad" style={{ marginLeft: 6 }}>kein Internet</span>}</b>
+                        <b className="ell" style={{ maxWidth: 230 }}>{d.name}{d.blocked && <span className="badge bad" style={{ marginLeft: 6 }}>no internet</span>}</b>
                         <span className="dim ell" style={{ fontSize: 12, maxWidth: 230 }}>{d.vendor || d.hostname || ''}</span>
                       </div>
                     </div>
@@ -129,7 +129,7 @@ export default function Devices({ full, q }: { full: Full; q?: string }) {
               ))}
             </tbody>
           </table>
-          {!list.length && <div className="empty">Keine Geräte gefunden</div>}
+          {!list.length && <div className="empty">No devices found</div>}
         </div>
       </Card>
     </>

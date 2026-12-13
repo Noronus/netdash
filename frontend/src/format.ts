@@ -1,5 +1,5 @@
-const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
-const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 })
+const nf1 = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 })
+const nf0 = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
 
 /** bytes per second -> bit/s string */
 export function rate(bps: number | null | undefined): string {
@@ -33,7 +33,7 @@ export function num(n: number | null | undefined): string {
 
 export function pct(n: number | null | undefined, digits = 0): string {
   if (n == null || isNaN(n)) return '–'
-  return new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits }).format(n) + ' %'
+  return new Intl.NumberFormat('en-GB', { maximumFractionDigits: digits }).format(n) + ' %'
 }
 
 export function dur(sec: number | null | undefined): string {
@@ -42,9 +42,9 @@ export function dur(sec: number | null | undefined): string {
   const d = Math.floor(s / 86400)
   const h = Math.floor((s % 86400) / 3600)
   const m = Math.floor((s % 3600) / 60)
-  if (d > 0) return `${d} T ${h} Std`
-  if (h > 0) return `${h} Std ${m} Min`
-  if (m > 0) return `${m} Min`
+  if (d > 0) return `${d} d ${h} h`
+  if (h > 0) return `${h} h ${m} min`
+  if (m > 0) return `${m} min`
   return `${s} s`
 }
 
@@ -56,21 +56,21 @@ export function since(ts: number | null | undefined): string {
 export function ago(ts: number | null | undefined): string {
   if (!ts) return '–'
   const s = Date.now() / 1000 - ts
-  if (s < 60) return 'gerade eben'
-  return 'vor ' + dur(s)
+  if (s < 60) return 'just now'
+  return dur(s) + ' ago'
 }
 
 export function clock(ts: number): string {
-  return new Date(ts * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+  return new Date(ts * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
 export function dateTime(ts: number | null | undefined): string {
   if (!ts) return '–'
-  return new Date(ts * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return new Date(ts * 1000).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
 export function day(ts: number): string {
-  return new Date(ts * 1000).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })
+  return new Date(ts * 1000).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: '2-digit' })
 }
 
 export function tone(v: number | null | undefined, warn: number, bad: number): 'ok' | 'warn' | 'bad' {
@@ -79,13 +79,13 @@ export function tone(v: number | null | undefined, warn: number, bad: number): '
 }
 
 export function radio(r?: string): string {
-  return r === 'na' ? '5 GHz' : r === 'ng' ? '2,4 GHz' : r === '6e' ? '6 GHz' : r || ''
+  return r === 'na' ? '5 GHz' : r === 'ng' ? '2.4 GHz' : r === '6e' ? '6 GHz' : r || ''
 }
 
 /** milliseconds, one decimal */
 export function ms(v: number | string | null | undefined): string {
   const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v
   if (n == null || !isFinite(n)) return '–'
-  if (n > 0 && n < 0.1) return '< 0,1 ms'
+  if (n > 0 && n < 0.1) return '< 0.1 ms'
   return nf1.format(n) + ' ms'
 }

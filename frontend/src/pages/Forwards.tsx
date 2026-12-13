@@ -32,21 +32,21 @@ export default function Forwards({ full }: { full: Full }) {
 
   return (
     <>
-      <Card title={`${v?.name || 'VPS'} · öffentlich ${v?.wan_ip || ''}`} icon={<Share2 size={16} />} flush
-        act={<button className="btn sm primary" disabled={!v} onClick={() => setEdit({ f: null, idx: -1 })}><Plus size={14} />Neue Weiterleitung</button>}>
+      <Card title={`${v?.name || 'VPS'} · public ${v?.wan_ip || ''}`} icon={<Share2 size={16} />} flush
+        act={<button className="btn sm primary" disabled={!v} onClick={() => setEdit({ f: null, idx: -1 })}><Plus size={14} />New port forward</button>}>
         <div style={{ padding: '0 16px' }}><SrcError src={full.sources.vps} label="VPS" /></div>
         {err && <div className="err" style={{ padding: '4px 16px' }}>{err}</div>}
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th style={{ width: 50 }}></th><th>Port öffentlich</th><th>Ziel im Heimnetz</th><th>Beschreibung</th><th className="r">Pakete</th><th className="r">Daten</th><th>Erreichbar</th><th></th></tr></thead>
+            <thead><tr><th style={{ width: 50 }}></th><th>Public port</th><th>Target in home network</th><th>Description</th><th className="r">Packets</th><th className="r">Data</th><th>Reachable</th><th></th></tr></thead>
             <tbody>
               {fwds.map((f, i) => {
                 const t = tests[i]
                 return (
                   <tr key={f.proto + f.port + i} className={f.enabled ? '' : 'off'} onClick={() => setEdit({ f, idx: i })}>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <button className={'switch' + (f.enabled ? ' on' : '')} disabled={busy} title={f.enabled ? 'abschalten' : 'einschalten'}
-                        onClick={() => push(fwds.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)), `${f.proto}/${f.port} ${f.enabled ? 'abgeschaltet' : 'eingeschaltet'}.`)}><i /></button>
+                      <button className={'switch' + (f.enabled ? ' on' : '')} disabled={busy} title={f.enabled ? 'turn off' : 'turn on'}
+                        onClick={() => push(fwds.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)), `${f.proto}/${f.port} ${f.enabled ? 'turned off' : 'turned on'}.`)}><i /></button>
                     </td>
                     <td><span className="mono">{f.proto.toUpperCase()} {f.port}</span></td>
                     <td><div className="col" style={{ gap: 0 }}><span className="mono">{f.to_ip}:{f.to_port}</span><span className="dim" style={{ fontSize: 12 }}>{byIp.get(f.to_ip) || ''}</span></div></td>
@@ -54,8 +54,8 @@ export default function Forwards({ full }: { full: Full }) {
                     <td className="r num dim">{f.packets != null ? num(f.packets) : '–'}</td>
                     <td className="r num dim">{f.bytes != null ? bytes(f.bytes) : '–'}</td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      {t?.busy ? <span className="dim">prüfe …</span> : t ? <Badge t={t.ok ? 'ok' : 'bad'}>{t.ok ? `ok · ${t.ms} ms` : 'nicht erreichbar'}</Badge>
-                        : <button className="btn sm ghost" onClick={() => test(i, f)}><Zap size={12} />Testen</button>}
+                      {t?.busy ? <span className="dim">checking …</span> : t ? <Badge t={t.ok ? 'ok' : 'bad'}>{t.ok ? `ok · ${t.ms} ms` : 'unreachable'}</Badge>
+                        : <button className="btn sm ghost" onClick={() => test(i, f)}><Zap size={12} />Test</button>}
                     </td>
                     <td className="r"><Pencil size={14} className="dim" /></td>
                   </tr>
@@ -63,21 +63,21 @@ export default function Forwards({ full }: { full: Full }) {
               })}
             </tbody>
           </table>
-          {v && !fwds.length && <div className="empty">Noch keine Weiterleitungen</div>}
+          {v && !fwds.length && <div className="empty">No port forwards yet</div>}
         </div>
       </Card>
       <div className="dim" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
-        Der VPS leitet Verbindungen an seine öffentliche Adresse über den VPN-Tunnel ins Heimnetz weiter (iptables-Kette NETDASH-PF,
-        Liste auf dem VPS in {v?.forwards_file || '/etc/netdash-vps/forwards.json'}). {v?.fw?.config?.enabled && v.fw.config.auto?.forwards
-          ? 'Die Firewall-VPS gibt aktive Weiterleitungen automatisch frei.' : 'Neue Ports gegebenenfalls in der Firewall-VPS bzw. beim VPS-Anbieter freigeben.'} Ports, die der VPS selbst nutzt, sind gesperrt.
-        {v?.history?.[0] && <> · Zuletzt: {v.history[0].what} {ago(v.history[0].t)}</>}
+        The VPS forwards connections to its public address through the VPN tunnel into the home network (iptables chain NETDASH-PF,
+        list stored on the VPS in {v?.forwards_file || '/etc/netdash-vps/forwards.json'}). {v?.fw?.config?.enabled && v.fw.config.auto?.forwards
+          ? 'The VPS firewall opens active port forwards automatically.' : 'If needed, open new ports in the VPS firewall or at the VPS provider.'} Ports the VPS uses itself are blocked.
+        {v?.history?.[0] && <> · Last: {v.history[0].what} {ago(v.history[0].t)}</>}
       </div>
       {edit && <FwdEditor f={edit.f} full={full} busy={busy} err={err} onClose={() => { setEdit(null); setErr('') }}
         onSave={(nf) => {
           const list = edit.idx >= 0 ? fwds.map((x, j) => (j === edit.idx ? nf : x)) : [...fwds, nf]
-          push(list, `${nf.proto}/${nf.port} → ${nf.to_ip}:${nf.to_port} gespeichert.`)
+          push(list, `${nf.proto}/${nf.port} → ${nf.to_ip}:${nf.to_port} saved.`)
         }}
-        onDelete={edit.idx >= 0 ? () => push(fwds.filter((_, j) => j !== edit.idx), `${edit.f!.proto}/${edit.f!.port} gelöscht.`) : undefined} />}
+        onDelete={edit.idx >= 0 ? () => push(fwds.filter((_, j) => j !== edit.idx), `${edit.f!.proto}/${edit.f!.port} deleted.`) : undefined} />}
       {toast && <div className="toast">{toast}</div>}
     </>
   )
@@ -97,35 +97,35 @@ function FwdEditor({ f, full, busy, err, onClose, onSave, onDelete }: {
       <div className="scrim" onClick={onClose} />
       <aside className="drawer">
         <div className="drawer-h">
-          <div className="col grow"><b style={{ fontSize: 17 }}>{f ? `${f.proto.toUpperCase()} ${f.port}` : 'Neue Weiterleitung'}</b><span className="dim" style={{ fontSize: 12.5 }}>VPS → Heimnetz</span></div>
+          <div className="col grow"><b style={{ fontSize: 17 }}>{f ? `${f.proto.toUpperCase()} ${f.port}` : 'New port forward'}</b><span className="dim" style={{ fontSize: 12.5 }}>VPS → Heimnetz</span></div>
           <button className="icon-btn" onClick={onClose}><X size={18} /></button>
         </div>
         <div className="drawer-b">
           <div className="form">
             <div className="row" style={{ gap: 10 }}>
-              <label style={{ width: 120 }}>Protokoll<select className="input" value={x.proto} onChange={(e) => up({ proto: e.target.value as any })}><option value="tcp">TCP</option><option value="udp">UDP</option></select></label>
-              <label className="grow">Öffentlicher Port<input className="input mono" value={x.port || ''} onChange={(e) => up({ port: Number(e.target.value.replace(/\D/g, '')) })} placeholder="25565" /></label>
+              <label style={{ width: 120 }}>Protocol<select className="input" value={x.proto} onChange={(e) => up({ proto: e.target.value as any })}><option value="tcp">TCP</option><option value="udp">UDP</option></select></label>
+              <label className="grow">Public port<input className="input mono" value={x.port || ''} onChange={(e) => up({ port: Number(e.target.value.replace(/\D/g, '')) })} placeholder="25565" /></label>
             </div>
-            <label>Ziel-Gerät<select className="input" value={devs.some((d) => d.ip === x.to_ip) ? x.to_ip : ''} onChange={(e) => e.target.value && up({ to_ip: e.target.value })}>
-              <option value="">– aus der Geräteliste –</option>
+            <label>Target device<select className="input" value={devs.some((d) => d.ip === x.to_ip) ? x.to_ip : ''} onChange={(e) => e.target.value && up({ to_ip: e.target.value })}>
+              <option value="">– from the device list –</option>
               {devs.map((d) => <option key={d.mac} value={d.ip!}>{d.name} · {d.ip}</option>)}
             </select></label>
             <div className="row" style={{ gap: 10 }}>
-              <label className="grow">Ziel-IP<input className="input mono" value={x.to_ip} onChange={(e) => up({ to_ip: e.target.value.trim() })} placeholder="192.168.1.20" /></label>
-              <label style={{ width: 130 }}>Ziel-Port<input className="input mono" disabled={same} value={same ? (x.port || '') : (x.to_port || '')} onChange={(e) => up({ to_port: Number(e.target.value.replace(/\D/g, '')) })} /></label>
+              <label className="grow">Target IP<input className="input mono" value={x.to_ip} onChange={(e) => up({ to_ip: e.target.value.trim() })} placeholder="192.168.1.20" /></label>
+              <label style={{ width: 130 }}>Target port<input className="input mono" disabled={same} value={same ? (x.port || '') : (x.to_port || '')} onChange={(e) => up({ to_port: Number(e.target.value.replace(/\D/g, '')) })} /></label>
             </div>
-            <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} />Ziel-Port = öffentlicher Port</label>
-            <label>Beschreibung<input className="input" maxLength={60} value={x.comment} onChange={(e) => up({ comment: e.target.value })} placeholder="z. B. Minecraft Survival" /></label>
-            <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="checkbox" checked={x.enabled} onChange={(e) => up({ enabled: e.target.checked })} />aktiv</label>
+            <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} />Target port = public port</label>
+            <label>Description<input className="input" maxLength={60} value={x.comment} onChange={(e) => up({ comment: e.target.value })} placeholder="e.g. Minecraft survival" /></label>
+            <label className="check" style={{ alignSelf: 'flex-start', padding: 0 }}><input type="checkbox" checked={x.enabled} onChange={(e) => up({ enabled: e.target.checked })} />active</label>
           </div>
           {err && <div className="err">{err}</div>}
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn primary" disabled={busy || !valid} onClick={() => onSave({ ...x, to_port: same ? x.port : x.to_port })}>{busy ? 'Übertrage an VPS …' : 'Speichern'}</button>
+            <button className="btn primary" disabled={busy || !valid} onClick={() => onSave({ ...x, to_port: same ? x.port : x.to_port })}>{busy ? 'Sending to VPS …' : 'Save'}</button>
             <span className="grow" />
-            {onDelete && !del && <button className="btn" style={{ color: 'var(--bad)' }} onClick={() => setDel(true)}><Trash2 size={14} />Löschen</button>}
-            {onDelete && del && <button className="btn" style={{ background: 'var(--bad)', color: '#fff', borderColor: 'var(--bad)' }} disabled={busy} onClick={onDelete}>Wirklich löschen</button>}
+            {onDelete && !del && <button className="btn" style={{ color: 'var(--bad)' }} onClick={() => setDel(true)}><Trash2 size={14} />Delete</button>}
+            {onDelete && del && <button className="btn" style={{ background: 'var(--bad)', color: '#fff', borderColor: 'var(--bad)' }} disabled={busy} onClick={onDelete}>Really delete</button>}
           </div>
-          <div className="dim" style={{ fontSize: 12 }}>Gilt sofort. Antwortet der VPS danach nicht mehr, nimmt er die Änderung nach 60 s selbst zurück.</div>
+          <div className="dim" style={{ fontSize: 12 }}>Takes effect immediately. If the VPS stops answering afterwards, it rolls the change back after 60 s.</div>
         </div>
       </aside>
     </>

@@ -15,12 +15,12 @@ import './dnsflow.css'
 const ICON: Record<string, React.ComponentType<any>> = {
   devices: MonitorSmartphone, adguard: ShieldCheck, resolver: Database, internet: Globe, upstream: Server, fallback: LifeBuoy,
 }
-const clockS = (t: number) => new Date(t * 1000).toLocaleTimeString('de-DE')
+const clockS = (t: number) => new Date(t * 1000).toLocaleTimeString('en-GB')
 const msText = (ms: number | null | undefined) => (ms == null ? '–' : ms < 1 ? '< 1 ms' : Math.round(ms) + ' ms')
 const rateText = (n: number, s: number) => {
-  if (!n) return 'ruhig'
+  if (!n) return 'quiet'
   const r = n / Math.max(1, s)
-  return r >= 0.95 ? r.toLocaleString('de-DE', { maximumFractionDigits: 1 }) + '/s' : Math.max(1, Math.round(r * 60)) + '/min'
+  return r >= 0.95 ? r.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + '/s' : Math.max(1, Math.round(r * 60)) + '/min'
 }
 
 /** one shape per outcome so colour is never the only cue */
@@ -89,10 +89,10 @@ function nodeMetric(id: NodeId, flow: DnsFlowData, deviceCount: number): string 
   if (id === 'devices') return deviceCount + ' online'
   if (!w) return '–'
   const c = w.counts, total = KINDS.reduce((s, k) => s + (c[k] || 0), 0)
-  if (id === 'adguard') return total ? Math.round(100 * (c.blocked || 0) / total) + ' % blockiert' : 'ruhig'
+  if (id === 'adguard') return total ? Math.round(100 * (c.blocked || 0) / total) + ' % blocked' : 'quiet'
   if (id === 'resolver' || id === 'upstream') return rateText(c.forwarded || 0, w.s) + (c.forwarded ? ' · ' + msText(w.ms.forwarded) : '')
-  if (id === 'internet') return flow.resolverForward ? rateText(c.forwarded || 0, w.s) : 'rekursiv'
-  if (id === 'fallback') return c.fallback ? rateText(c.fallback, w.s) : 'unbenutzt'
+  if (id === 'internet') return flow.resolverForward ? rateText(c.forwarded || 0, w.s) : 'recursive'
+  if (id === 'fallback') return c.fallback ? rateText(c.fallback, w.s) : 'unused'
   if (isSpecial(id)) {
     const n = w.targets[id.slice(3)] || 0
     return rateText(n, w.s) + (n ? ' · ' + msText(w.ms[id.slice(3)]) : '')
@@ -351,25 +351,25 @@ export default function DnsFlow({ flow, deviceCount, onNode }: { flow: DnsFlowDa
   const legend = legendKinds(flow)
   const perspectiveChoices: Persp[] = ['off', 'isp', 'ns']  // labels follow the chain (Nameserver / Upstream / forward target)
   const offText = reduced
-    ? 'Bewegung ist reduziert: die Linien zeigen nur die Last der letzten Minuten. Station auswählen, um Details zu sehen.'
-    : `Jede Marke ist eine echte Anfrage aus dem AdGuard-Protokoll, wenige Sekunden versetzt. Auf verschlüsselten Strecken wird sie zur Kapsel, die Antwort läuft als kleiner Punkt zurück. Blockierte prallen an AdGuard ab, Cache und lokale Antworten kehren dort um. Was der Resolver selbst weiterfragt, steht nicht im AdGuard-Protokoll: die Marke zeigt den Weg bis dorthin. Raten und Linienstärke: letzte ${w ? Math.max(1, Math.round(w.s / 60)) : 10} min.`
+    ? 'Motion is reduced: the lines only show the load of the last few minutes. Select a station for details.'
+    : `Each mark is a real query from the AdGuard log, delayed by a few seconds. On encrypted links it becomes a capsule, and the answer travels back as a small dot. Blocked queries bounce off AdGuard; cache and local answers turn around there. What the resolver asks onward is not in the AdGuard log, so the mark shows the path up to that point. Rates and line width: last ${w ? Math.max(1, Math.round(w.s / 60)) : 10} min.`
   const visibility = on ? view.text : offText
   const [sa, sb] = splitPair(flow)
   const zoneSplit = P[sa] && P[sb] ? (size.tall ? (P[sa][1] + P[sb][1]) / 2 : (P[sa][0] + P[sb][0]) / 2) : .5
   return (
-    <Card title="Weg einer Anfrage" icon={<Waypoints size={16} />} act={<span className="num">≈ {flow.qps.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Anfragen/s</span>}>
+    <Card title="Path of a query" icon={<Waypoints size={16} />} act={<span className="num">≈ {flow.qps.toLocaleString('en-GB', { maximumFractionDigits: 1 })} queries/s</span>}>
       <div className="flow-bar">
         <div className="legend flow-legend">
           {legend.map((k) => <span key={k}><QMark kind={k} /> {KIND[k].short}{w && winTotal > 0 && <b className="num">{Math.round(100 * (w.counts[k] || 0) / winTotal)} %</b>}</span>)}
-          {edges.some(([x, y]) => edgeSealed(x, y, flow)) && <span className="dim"><QMark kind="sealed" /> verschlüsselt</span>}
+          {edges.some(([x, y]) => edgeSealed(x, y, flow)) && <span className="dim"><QMark kind="sealed" /> encrypted</span>}
         </div>
         <span className="grow" />
-        <div className="flow-persp"><span className="lbl-sm">Wer sieht was</span>
+        <div className="flow-persp"><span className="lbl-sm">Who sees what</span>
           <Seg value={persp} onChange={setPersp} options={perspectiveChoices.map((k) => [k, perspective(k, flow).label] as [Persp, string])} /></div>
       </div>
       <div ref={stage} className={'flow-stage' + (size.tall ? ' tall' : '') + (on ? ' persp' : '')}
         style={{ ['--split' as any]: zoneSplit * 100 + '%', height: stageHeight(nodes, size.tall) }}>
-        <div className="fzone" /><div className="fzone net" /><span className="fzone-l">Heimnetz</span><span className="fzone-l out">Internet</span>
+        <div className="fzone" /><div className="fzone net" /><span className="fzone-l">Home network</span><span className="fzone-l out">Internet</span>
         <svg ref={svg} viewBox={`0 0 ${size.w || 1} ${size.h || 1}`} aria-hidden="true">
           {size.w > 0 && edges.map(([a, b]: Edge) => {
             const key = a + '-' + b, lv = on ? view.edges[key] : undefined
@@ -389,9 +389,9 @@ export default function DnsFlow({ flow, deviceCount, onNode }: { flow: DnsFlowDa
           const Ic = isSpecial(id) ? (specialOf(id, flow)?.ptr ? ScanSearch : Server) : ICON[id]
           const lv = on ? view.nodes[id] || 'none' : null
           const metric = nodeMetric(id, flow, deviceCount)
-          const idle = !on && (id === 'fallback' || isSpecial(id)) && /ruhig|unbenutzt/.test(metric)
+          const idle = !on && (id === 'fallback' || isSpecial(id)) && /quiet|unused/.test(metric)
           return (
-            <button key={id} data-node={id} aria-label={n.name + ', Details öffnen'} onClick={() => onNode(id)}
+            <button key={id} data-node={id} aria-label={n.name + ', open details'} onClick={() => onNode(id)}
               className={'fnode' + (lv ? ' lv-' + lv : '') + (on && view.viewer === id ? ' viewer' : '') + (idle ? ' idle' : '')}
               style={{ left: P[id][0] * 100 + '%', top: P[id][1] * 100 + '%' }}>
               {hop && <span className={'dot st ' + hop.state} />}
@@ -420,16 +420,16 @@ export function DnsFeed({ flow, nameOf, onDevice }: { flow: DnsFlowData; nameOf:
   const rows = src.filter((q) => (!dev || nameOf(q) === dev) && (!kind || q.kind === kind) &&
     q.domain.includes(search.trim().toLowerCase())).slice(0, 80)
   return (
-    <Card title="Live-Anfragen" flush act={
+    <Card title="Live queries" flush act={
       <div className="row wrap gap6">
-        <input className="input feed-search" aria-label="Domain suchen" placeholder="Domain suchen" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="input" aria-label="Gerät" value={dev} onChange={(e) => setDev(e.target.value)} style={{ padding: '4px 8px', fontSize: 12.5 }}>
-          <option value="">Alle Geräte</option>{names.map((n) => <option key={n}>{n}</option>)}
+        <input className="input feed-search" aria-label="Search domain" placeholder="Search domain" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className="input" aria-label="Device" value={dev} onChange={(e) => setDev(e.target.value)} style={{ padding: '4px 8px', fontSize: 12.5 }}>
+          <option value="">All devices</option>{names.map((n) => <option key={n}>{n}</option>)}
         </select>
-        <select className="input" aria-label="Ergebnis" value={kind} onChange={(e) => setKind(e.target.value as DnsKind | '')} style={{ padding: '4px 8px', fontSize: 12.5 }}>
-          <option value="">Alle Ergebnisse</option>{legendKinds(flow).map((k) => <option key={k} value={k}>{KIND[k].label}</option>)}
+        <select className="input" aria-label="Result" value={kind} onChange={(e) => setKind(e.target.value as DnsKind | '')} style={{ padding: '4px 8px', fontSize: 12.5 }}>
+          <option value="">All results</option>{legendKinds(flow).map((k) => <option key={k} value={k}>{KIND[k].label}</option>)}
         </select>
-        <button className="btn sm" onClick={() => setFrozen(frozen ? null : flow.recent)}>{frozen ? 'Fortsetzen' : 'Anhalten'}</button>
+        <button className="btn sm" onClick={() => setFrozen(frozen ? null : flow.recent)}>{frozen ? 'Resume' : 'Pause'}</button>
       </div>}>
       <div className="list feed">
         {rows.map((q) => (
@@ -437,12 +437,12 @@ export function DnsFeed({ flow, nameOf, onDevice }: { flow: DnsFlowData; nameOf:
             <span className="dim num t">{clockS(q.t)}</span>
             <span className="dv ell">{nameOf(q)}</span>
             <span className="mono ell grow" title={q.domain}>{q.domain}</span>
-            <span className="rs row gap6"><QMark kind={q.kind} /><span>{q.error ? 'DNS-Fehler' : KIND[q.kind].short}</span></span>
+            <span className="rs row gap6"><QMark kind={q.kind} /><span>{q.error ? 'DNS error' : KIND[q.kind].short}</span></span>
             <span className="dim ell pth hide-m" title={pathLabel(q, flow)}>{pathLabel(q, flow)}</span>
             <span className="num ms" title={msText(q.ms)}>{q.kind === 'blocked' ? '–' : msText(q.ms)}</span>
           </div>
         ))}
-        {!rows.length && <div className="empty">Keine Anfragen für diesen Filter</div>}
+        {!rows.length && <div className="empty">No queries for this filter</div>}
       </div>
     </Card>
   )
