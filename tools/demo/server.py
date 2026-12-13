@@ -15,6 +15,7 @@ import re
 import socketserver
 import sys
 import time
+import urllib.parse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WWW = os.path.join(ROOT, "..", "..", "frontend", "dist")
@@ -254,7 +255,41 @@ def build_full():
                     "stats": dns_stats(devs, t)},
         "dns_flow": dns_flow(devs, t),
         "interfaces": ifs, "devices": devs, "pf_states": 1843,
+        "x": demo_x_full(devs, t),
     }
+
+
+# simulated feature modules: tools/demo/features/<name>.py with full(devs, t) and get(path, query, devs)
+DEMO_FEATS = {}
+
+
+def _demo_feats():
+    if not DEMO_FEATS:
+        import importlib.util
+        d = os.path.join(ROOT, "features")
+        for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if fn.endswith(".py") and not fn.startswith("_"):
+                spec = importlib.util.spec_from_file_location("demo_" + fn[:-3], os.path.join(d, fn))
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                DEMO_FEATS[fn[:-3]] = mod
+    return DEMO_FEATS
+
+
+def demo_x_full(devs, t):
+    out = {}
+    for name, mod in _demo_feats().items():
+        if hasattr(mod, "full"):
+            out[name] = mod.full(devs, t)
+    return out
+
+
+def demo_x_get(path, query):
+    name, _, sub = path[len("/api/x/"):].partition("/")
+    mod = _demo_feats().get(name)
+    if not mod or not hasattr(mod, "get"):
+        return None
+    return mod.get(sub, query, build_devices(time.time()))
 
 
 DEMO_Q = {"id": 0, "recent": []}
@@ -398,6 +433,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_POST(self):
+        p = self.path.split("?")[0]
+        if p.startswith("/api/x/"):
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}") if n else {}
+            name, _, sub = p[len("/api/x/"):].partition("/")
+            mod = _demo_feats().get(name)
+            if mod and hasattr(mod, "post"):
+                r = mod.post(sub, body, build_devices(time.time()))
+                if r is not None:
+                    return self.send_json(r)
         return self.send_json({"ok": True})
 
     def do_GET(self):
@@ -408,6 +453,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return super().do_GET()
         if p == "/api/me":
             return self.send_json({"user": "admin"})
+        if p.startswith("/api/x/"):
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+            r = demo_x_get(p, q)
+            return self.send_json(r if r is not None else {"error": "not found"}, 200 if r is not None else 404)
         if p == "/api/state":
             return self.send_json(build_full())
         if p == "/api/history":

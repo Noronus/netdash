@@ -1,14 +1,88 @@
-import React, { useMemo, useState } from 'react'
+import React, { createContext, useContext, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Link2, Save } from 'lucide-react'
 import AssignDialog from '../components/Assign'
 import PortDrawer from '../components/PortDrawer'
 import PanZoom from '../components/PanZoom'
-import { Globe, Network, Router, Server, Wifi } from 'lucide-react'
+import { Ban, Download, Flame, Globe, Network, PowerOff, Router, Server, Sparkles, TriangleAlert, Wifi } from 'lucide-react'
 import { api, Device, Full, SwPort } from '../api'
 import { openDevice, wanRates } from '../App'
 import { speedColor, speedLabel } from '../components/Attach'
 import { Badge, DevIcon, Signal, SrcError } from '../components/ui'
 import { ago, rate } from '../format'
+import { exportMap, linkLook, loadColor, mbit } from '../components/topology-tools'
+import '../components/topology-extra.css'
+
+// ---------- problem badges on nodes ----------
+type FlagKind = 'off' | 'talker' | 'new' | 'blocked' | 'gatus'
+type Flag = { kind: FlagKind; tip: string }
+const FlagCtx = createContext<Map<string, Flag[]>>(new Map())
+const FLAG_ICON: Record<FlagKind, React.ComponentType<any>> = { off: PowerOff, talker: Flame, new: Sparkles, blocked: Ban, gatus: TriangleAlert }
+
+function Flags({ mac, list }: { mac?: string; list?: Flag[] }) {
+  const all = useContext(FlagCtx)
+  const fl = list || (mac ? all.get(mac) : undefined)
+  if (!fl?.length) return null
+  return (
+    <span className="tbadges">
+      {fl.map((f) => { const I = FLAG_ICON[f.kind]; return <span key={f.kind} className={'tbadge k-' + f.kind} title={f.tip}><I size={9} strokeWidth={2.6} /></span> })}
+    </span>
+  )
+}
+
+function computeFlags(full: Full, infra: Set<string>): Map<string, Flag[]> {
+  const out = new Map<string, Flag[]>()
+  const add = (mac: string, f: Flag) => { const l = out.get(mac) || []; l.push(f); out.set(mac, l) }
+  const devs = full.devices
+  const now = Date.now() / 1000
+  for (const d of devs) {
+    if (!d.online && infra.has(d.mac)) add(d.mac, { kind: 'off', tip: 'Offline: this infrastructure device (switch, access point or uplink) does not answer' })
+    if (d.blocked) add(d.mac, { kind: 'blocked', tip: 'Blocked: internet access for this device is switched off' })
+    if (d.first_seen && now - d.first_seen < 86400) add(d.mac, { kind: 'new', tip: 'New device: first seen ' + ago(d.first_seen) })
+  }
+  let top: Device | undefined
+  for (const d of devs) if (d.online && (!top || d.up + d.down > top.up + top.down)) top = d
+  if (top && (top.up + top.down) * 8 > 10e6) add(top.mac, { kind: 'talker', tip: `Top talker: highest current traffic of all devices (↓ ${mbit(top.down)} ↑ ${mbit(top.up)})` })
+  for (const g of full.gatus || []) {
+    if (g.ok !== false) continue
+    const n = g.name.toLowerCase()
+    const d = devs.find((x) => x.name.length >= 3 && n.includes(x.name.toLowerCase()))
+    if (d) add(d.mac, { kind: 'gatus', tip: `Gatus check failing: ${g.name}` })
+  }
+  return out
+}
+
+// ---------- weathermap links ----------
+const LS_LOAD = 'netdash.topo.loadColors'
+const speedText = (m: number) => (m >= 1000 ? m / 1000 + ' Gbit/s' : m + ' Mbit/s')
+
+/** speed in Mbit/s from an interface media string like "1000baseT <full-duplex>" or "10Gbase-T" */
+function mediaSpeed(media?: string): number | undefined {
+  const m = /(\d+)\s*(G?)\s*base/i.exec(media || '')
+  return m ? Number(m[1]) * (m[2] ? 1000 : 1) : undefined
+}
+
+function WLink({ rx, tx, speed, on, className = '', children }: { rx: number; tx: number; speed?: number | null; on: boolean; className?: string; children?: React.ReactNode }) {
+  if (!on) return <div className={'tconn ' + className}>{children}</div>
+  const cap = speed && speed > 0 ? speed : 1000
+  const k = linkLook(rx, tx, cap)
+  const pc = k.util * 100
+  const tip = `↓ ${mbit(rx)} ↑ ${mbit(tx)} · ${pc < 10 ? pc.toFixed(1) : Math.round(pc)} % of ${speedText(cap)}`
+  return (
+    <div className={'tconn wl ' + className + (k.active ? ' flow' : '') + (k.reverse ? ' rev' : '')} title={tip}
+      style={{ '--wl-c': k.color, '--wl-w': k.width + 'px', '--wl-d': k.dur + 's' } as React.CSSProperties}>{children}</div>
+  )
+}
+
+function Legend() {
+  return (
+    <span className="tlegend">
+      <span className="dim">Load</span>
+      <span className="tlegend-bar" style={{ background: `linear-gradient(90deg, ${[0, 0.05, 0.3, 0.55, 0.7, 0.85].map((u) => loadColor(u)).join(',')})` }} />
+      <span className="dim">idle</span><span className="dim">&gt; 80 %</span>
+      <span className="dim">· width = traffic, dashes = speed</span>
+    </span>
+  )
+}
 
 function DevChip({ d, sub, hint, onAssign }: { d: Device; sub?: React.ReactNode; hint?: string; onAssign?: (d: Device) => void }) {
   const tip = [d.name, d.ip || d.mac, hint, d.vendor, d.online ? 'online' : 'offline'].filter(Boolean).join(' · ')
@@ -19,6 +93,7 @@ function DevChip({ d, sub, hint, onAssign }: { d: Device; sub?: React.ReactNode;
         <span className="ell" style={{ fontWeight: 550 }}>{d.name}</span>
         <span className="dim ell mono" style={{ fontSize: 11 }}>{sub ?? d.ip}</span>
       </div>
+      <Flags mac={d.mac} />
       {d.attach?.manual && <span className="dim" style={{ fontSize: 10 }} title="manually assigned">manual</span>}
       {d.down + d.up > 2000 && <span className="dot ok" title={rate(d.down + d.up)} />}
       {onAssign && <button className="icon-btn" style={{ width: 24, height: 24 }} title="Assign port" onClick={(e) => { e.stopPropagation(); onAssign(d) }}><Link2 size={13} /></button>}
@@ -76,6 +151,10 @@ export default function Topology({ full }: { full: Full }) {
   const [portEdit, setPortEdit] = useState<string | null>(null)
   const [assign, setAssign] = useState<Device | null>(null)
   const [saving, setSaving] = useState('')
+  const [loadOn, setLoadOn] = useState(() => { try { return localStorage.getItem(LS_LOAD) !== '0' } catch { return true } })
+  const [exporting, setExporting] = useState('')
+  const mapRef = useRef<HTMLDivElement>(null)
+  const toggleLoad = (v: boolean) => { setLoadOn(v); try { localStorage.setItem(LS_LOAD, v ? '1' : '0') } catch {} }
   const sw = full.switch
   const devs = full.devices
   const byMac = useMemo(() => new Map(devs.map((d) => [d.mac, d])), [devs])
@@ -110,20 +189,30 @@ export default function Topology({ full }: { full: Full }) {
   const guessed = new Set([...guesses.values()].map((d) => d.mac))
   const unknown = devs.filter((d) => d.online && !d.attach && d.mac !== sw?.mac && !guessed.has(d.mac))
 
+  const infraMacs = new Set<string>([...apMacs, ...devs.filter((d) => d.infra).map((d) => d.mac)])
+  for (const p of sw?.ports || []) for (const l of p.lldp) infraMacs.add(l.mac)
+  for (const d of upstream) infraMacs.add(d.mac)
+  if (sw?.mac) infraMacs.add(sw.mac)
+  const flags = useMemo(() => computeFlags(full, infraMacs), [full]) // eslint-disable-line react-hooks/exhaustive-deps
+  const failing = (full.gatus || []).filter((g) => g.ok === false)
+  const trunkSpeed = sw?.ports.find((p) => p.name === uplink)?.speed || mediaSpeed(trunk?.media)
+
   const map = (
-    <div className="topo">
+    <div className="topo" ref={mapRef}>
       <div className="tnode">
         <span className="tic"><Globe size={20} /></span>
         <div className="col" style={{ gap: 0 }}><b>Internet</b><span className="dim" style={{ fontSize: 12 }}>{gw ? `${gw.name} · Ping ${gw.delay}` : ''}</span></div>
+        {failing.length > 0 && <Flags list={[{ kind: 'gatus', tip: `Gatus: ${failing.length} check${failing.length > 1 ? 's' : ''} failing: ${failing.map((g) => g.name).join(', ')}` }]} />}
         <span className="num" style={{ fontSize: 12.5, marginLeft: 'auto' }}><span style={{ color: 'var(--down)' }}>↓ {rate(wan.rx)}</span> · <span style={{ color: 'var(--up)' }}>↑ {rate(wan.tx)}</span></span>
       </div>
       {upstream.map((d, i) => (
         <React.Fragment key={d.mac}>
-          <div className="tconn" />
+          <WLink on={loadOn} rx={wan.rx} tx={wan.tx} speed={mediaSpeed(wanIf?.media)} />
           <div className="tnode" style={{ flexWrap: 'wrap' }}>
             <div className="row click" style={{ cursor: 'pointer', gap: 12, flex: 1, minWidth: 0 }} onClick={() => openDevice(d.mac)}>
               <DevIcon icon={d.icon || d.icon_auto} on={d.online} size={20} />
               <div className="col" style={{ gap: 0, minWidth: 0 }}><b>{d.name}</b><span className="dim ell" style={{ fontSize: 12 }}>{d.ip} · in front of the firewall ({d.attach?.iface})</span></div>
+              <Flags mac={d.mac} />
             </div>
             {i === 0 && wanOthers.length > 0 && (
               <div className="row wrap" style={{ gap: 4, flexBasis: '100%', paddingLeft: 52 }}>
@@ -145,7 +234,7 @@ export default function Topology({ full }: { full: Full }) {
           </div>
         </div>
       )}
-      <div className="tconn"><span>{wanIf ? `${wanIf.device} · ${wanIf.descr}` : 'WAN'}</span></div>
+      <WLink on={loadOn} rx={wan.rx} tx={wan.tx} speed={mediaSpeed(wanIf?.media)}><span>{wanIf ? `${wanIf.device} · ${wanIf.descr}` : 'WAN'}</span></WLink>
       <div className="tnode">
         <span className="tic"><Router size={20} /></span>
         <div className="col" style={{ gap: 0 }}><b>OPNsense</b><span className="dim" style={{ fontSize: 12 }}>{full.system?.model} · CPU {full.system?.cpu ?? '–'} %</span></div>
@@ -157,10 +246,10 @@ export default function Topology({ full }: { full: Full }) {
       </div>
       {sw ? (
         <>
-          <div className="tconn"><span>{trunk?.device || 'LAN'} ↔ {uplink || '?'} · {speedLabel(sw.ports.find((p) => p.name === uplink)?.speed)}</span></div>
+          <WLink on={loadOn} rx={trunk?.rx || 0} tx={trunk?.tx || 0} speed={trunkSpeed}><span>{trunk?.device || 'LAN'} ↔ {uplink || '?'} · {speedLabel(sw.ports.find((p) => p.name === uplink)?.speed)}</span></WLink>
           <div className="tnode wide">
             <span className="tic"><Network size={20} /></span>
-            <div className="col" style={{ gap: 0 }}><b>{sw.name}</b><span className="dim" style={{ fontSize: 12 }}>{sw.model} · {sw.ip} · FW {sw.fw}</span>
+            <div className="col" style={{ gap: 0 }}><b className="row gap6">{sw.name}<Flags mac={sw.mac} /></b><span className="dim" style={{ fontSize: 12 }}>{sw.model} · {sw.ip} · FW {sw.fw}</span>
               {sw.unsaved && <div className="row gap6" style={{ marginTop: 6 }}>
                 <Badge t="warn">unsaved changes</Badge>
                 <button className="btn sm" disabled={!!saving} onClick={async () => { setSaving('…'); try { await api('/api/switch/save', { method: 'POST', body: '{}' }); setSaving('') } catch (e: any) { setSaving(e.message) } }}><Save size={13} />Save to switch</button>
@@ -179,8 +268,11 @@ export default function Topology({ full }: { full: Full }) {
               const behind = devs.filter((d) => d.attach?.via_mac && d.attach.via_mac === host?.mac)
               const wifi = isAp ? devs.filter((d) => d.attach?.kind === 'wifi' && d.attach.ap_mac === host!.mac) : []
               const ssids = [...new Set(wifi.map((d) => d.attach?.ssid || '?'))]
+              const onPort = [...new Set([...(hostDev ? [hostDev] : []), ...here, ...behind, ...wifi])]
+              const pDown = onPort.reduce((a, d) => a + d.down, 0), pUp = onPort.reduce((a, d) => a + d.up, 0)
               return (
                 <div key={p.name} id={'tp-' + p.name} className={'tcol' + (sel === p.name ? ' sel' : '') + (!p.up ? ' off' : '')}>
+                  {p.up && loadOn && <WLink on rx={pDown} tx={pUp} speed={p.speed} className="tcol-link" />}
                   <div className="row gap6" style={{ marginBottom: 8, cursor: 'pointer' }} onClick={() => setPortEdit(p.name)} title="Port settings">
                     <b>{p.name}</b>
                     {p.up ? <span className="badge" style={{ color: speedColor(p.speed) }}>{speedLabel(p.speed)} {p.form === 'sfp' ? 'SFP+' : 'RJ45'}</span>
@@ -239,9 +331,28 @@ export default function Topology({ full }: { full: Full }) {
     </div>
   )
 
+  const doExport = async (kind: 'svg' | 'png') => {
+    if (!mapRef.current) return
+    setExporting(kind)
+    try { await exportMap(mapRef.current, kind); setExporting('') } catch (e: any) { setExporting('Export failed: ' + (e?.message || e)) }
+  }
+
   return (
     <>
-      <PanZoom minWidth={MIN_WIDTH}>{map}</PanZoom>
+      <div className="tbar">
+        <label className="row gap6 tbar-toggle"><input type="checkbox" checked={loadOn} onChange={(e) => toggleLoad(e.target.checked)} />Load colours</label>
+        {loadOn && <Legend />}
+        <span className="tlegend">
+          {(['off', 'talker', 'new', 'blocked', 'gatus'] as FlagKind[]).map((k) => { const I = FLAG_ICON[k]; return (
+            <span key={k} className="row gap6"><span className={'tbadge k-' + k}><I size={9} strokeWidth={2.6} /></span><span className="dim">{{ off: 'offline', talker: 'top talker', new: 'new', blocked: 'blocked', gatus: 'Gatus' }[k]}</span></span>
+          ) })}
+        </span>
+        <span className="grow" />
+        {exporting.startsWith('Export') && <span className="err" style={{ fontSize: 12 }}>{exporting}</span>}
+        <button className="btn sm" disabled={!!exporting && !exporting.startsWith('Export')} onClick={() => doExport('svg')} title="Download the map as an SVG file"><Download size={13} />SVG</button>
+        <button className="btn sm" disabled={!!exporting && !exporting.startsWith('Export')} onClick={() => doExport('png')} title="Download the map as a PNG picture"><Download size={13} />PNG</button>
+      </div>
+      <FlagCtx.Provider value={flags}><PanZoom minWidth={MIN_WIDTH}>{map}</PanZoom></FlagCtx.Provider>
       {portEdit && sw && sw.ports.find((p) => p.name === portEdit) && <PortDrawer port={sw.ports.find((p) => p.name === portEdit)!} full={full} onClose={() => { setPortEdit(null); setSel(null) }} />}
       {assign && <AssignDialog d={assign} full={full} onClose={() => setAssign(null)} />}
     </>

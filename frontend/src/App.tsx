@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import {
   Activity, ArrowLeftRight, BrickWall, Globe, Share2, Stethoscope, Workflow, LayoutDashboard, Settings as SettingsIcon, LogOut, Menu, MonitorSmartphone, Network, Search, Server, ShieldCheck, ShieldHalf, Waypoints, Wifi,
+  HeartPulse, Radar, Gauge, ChartNoAxesColumn, History, Gamepad2, EyeOff, Earth, Tv,
 } from 'lucide-react'
 import { logout, useStore, Full } from './api'
 import { rate } from './format'
@@ -21,6 +22,25 @@ import Topology from './pages/Topology'
 import Forwards from './pages/Forwards'
 import VpsFirewall from './pages/VpsFirewall'
 import Diag from './pages/Diag'
+import Health from './pages/Health'
+import Presence from './pages/Presence'
+import Latency from './pages/Latency'
+import Traffic from './pages/Traffic'
+import Changes from './pages/Changes'
+import Games from './pages/Games'
+import Privacy from './pages/Privacy'
+import Geo from './pages/Geo'
+import Kiosk from './pages/Kiosk'
+import LogPane from './components/LogPane'
+import RackTwin from './components/RackTwin'
+import TimeMachine from './components/TimeMachine'
+import LinkFlaps from './components/LinkFlaps'
+import ContainerWiring from './components/ContainerWiring'
+import PoolForecast from './components/PoolForecast'
+import DeviceHeatmap from './components/DeviceHeatmap'
+import NotifySettings from './components/NotifySettings'
+import { Card, Seg } from './components/ui'
+import { getCrt, setCrt } from './components/theme-crt'
 
 export type Route = { page: string; arg?: string; q?: string; d?: string }
 
@@ -52,19 +72,32 @@ const NAV: [string, string, React.ComponentType<any>][] = [
   ['overview', 'Overview', LayoutDashboard],
   ['devices', 'Devices', MonitorSmartphone],
   ['topology', 'Network map', Workflow],
+  ['health', 'Health', HeartPulse],
+  ['presence', 'Presence', Radar],
   ['networks', 'Networks', Network],
   ['wifi', 'Wi-Fi', Wifi],
+  ['traffic', 'Traffic', ChartNoAxesColumn],
+  ['latency', 'Latency', Gauge],
+  ['geo', 'World', Earth],
+  ['games', 'Games', Gamepad2],
   ['firewall', 'Firewall', BrickWall],
   ['vpsfw', 'VPS firewall', ShieldHalf],
+  ['dns', 'DNS', ShieldCheck],
+  ['privacy', 'Privacy', EyeOff],
+  ['changes', 'Config history', History],
   ['vpn', 'VPN', Waypoints],
   ['services', 'Services', Activity],
   ['servers', 'Server', Server],
-  ['dns', 'DNS', ShieldCheck],
   ['proxy', 'Reverse Proxy', ArrowLeftRight],
   ['forwards', 'Port forwards', Share2],
   ['diag', 'Diagnostics', Stethoscope],
   ['settings', 'Settings', SettingsIcon],
 ]
+
+/** sidebar section headings, shown above the page with that id */
+const SECTION: Record<string, string> = {
+  health: 'Insights', networks: 'Network', firewall: 'Security', vpn: 'Services', diag: 'Tools',
+}
 
 const MNAV = 4 // pages directly in the phone bottom bar, the rest is under "More"
 
@@ -91,6 +124,7 @@ export default function App() {
   const full = s.full
   const wan = wanRates(full)
   const page = route.page
+  if (page === 'kiosk') return <Kiosk full={full} />
   const online = full.devices.filter((d) => d.online).length
   const problems = (full.gatus || []).filter((g) => g.ok === false).length +
     (full.services || []).filter((x) => !x.running).length
@@ -98,20 +132,28 @@ export default function App() {
 
   let body: React.ReactNode
   switch (page) {
-    case 'devices': body = <Devices full={full} q={route.q} />; break
+    case 'devices': body = <><Devices full={full} q={route.q} /><div style={{ marginTop: 16 }}><DeviceHeatmap full={full} /></div></>; break
     case 'networks': body = <Networks full={full} ifHist={s.ifHist} />; break
     case 'wifi': body = <WifiPage full={full} />; break
     case 'vpn': body = <Vpn full={full} />; break
     case 'services': body = <Services full={full} />; break
-    case 'servers': body = <Servers full={full} cpuHist={s.cpuHist} />; break
+    case 'servers': body = <><Servers full={full} cpuHist={s.cpuHist} /><div className="col" style={{ gap: 16, marginTop: 16 }}><PoolForecast full={full} /><ContainerWiring full={full} /></div></>; break
     case 'dns': body = <Dns full={full} section={route.arg} />; break
     case 'proxy': body = <Proxy full={full} />; break
-    case 'settings': body = <Settings />; break
+    case 'settings': body = <><Settings /><div className="col" style={{ gap: 16, marginTop: 16 }}><Card title="Notifications"><NotifySettings /></Card><Appearance /></div></>; break
     case 'firewall': body = <Firewall full={full} />; break
-    case 'topology': body = <Topology full={full} />; break
+    case 'topology': body = <><Topology full={full} /><div style={{ marginTop: 16 }}><TimeMachine full={full} /></div><div className="col" style={{ gap: 16, marginTop: 16 }}><Card title="Rack"><RackTwin full={full} /></Card><LinkFlaps /></div></>; break
     case 'forwards': body = <Forwards full={full} />; break
     case 'vpsfw': body = <VpsFirewall full={full} />; break
-    case 'diag': body = <Diag full={full} />; break
+    case 'diag': body = <><Diag full={full} /><div style={{ marginTop: 16 }}><LogPane /></div></>; break
+    case 'health': body = <Health full={full} />; break
+    case 'presence': body = <Presence full={full} />; break
+    case 'latency': body = <Latency full={full} />; break
+    case 'traffic': body = <Traffic full={full} />; break
+    case 'changes': body = <Changes full={full} />; break
+    case 'games': body = <Games full={full} />; break
+    case 'privacy': body = <Privacy full={full} />; break
+    case 'geo': body = <Geo full={full} />; break
     default: body = <Overview full={full} ifHist={s.ifHist} />
   }
   const drawerMac = page === 'devices' && route.arg ? route.arg : route.d || null
@@ -124,13 +166,21 @@ export default function App() {
           <span className="txt">Network<small>OPNsense · {full.system?.model?.split(' ')[1] || ''}</small></span>
         </div>
         {NAV.map(([id, label, Ic]) => (
-          <button key={id} className={'nav-item' + (page === id ? ' active' : '')} onClick={() => go(id)} title={label}>
-            <Ic size={18} strokeWidth={1.9} />
-            <span className="lbl">{label}</span>
-            {id === 'devices' && <span className="badge">{online}</span>}
-            {id === 'services' && problems > 0 && <span className="badge bad">{problems}</span>}
-          </button>
+          <React.Fragment key={id}>
+            {SECTION[id] && <div className="nav-sec">{SECTION[id]}</div>}
+            <button className={'nav-item' + (page === id ? ' active' : '')} onClick={() => go(id)} title={label}>
+              <Ic size={18} strokeWidth={1.9} />
+              <span className="lbl">{label}</span>
+              {id === 'devices' && <span className="badge">{online}</span>}
+              {id === 'services' && problems > 0 && <span className="badge bad">{problems}</span>}
+              {id === 'health' && (full.x?.alerts?.unread || 0) > 0 && <span className="badge warn">{full.x!.alerts.unread}</span>}
+              {id === 'presence' && (full.x?.presence?.new || 0) > 0 && <span className="badge acc">{full.x!.presence.new}</span>}
+            </button>
+          </React.Fragment>
         ))}
+        <button className="nav-item" onClick={() => go('kiosk')} title="Wall display (kiosk mode)">
+          <Tv size={18} strokeWidth={1.9} /><span className="lbl">Kiosk mode</span>
+        </button>
         <div className="side-foot">
           <div className="row gap6"><span className={'dot ' + (s.connected ? 'ok' : 'warn')} /><span className="lbl">{s.connected ? 'Live' : 'Connecting…'}</span></div>
           <button className="nav-item" onClick={logout} title="Log out"><LogOut size={17} /><span className="lbl">Log out {s.user}</span></button>
@@ -198,5 +248,17 @@ export default function App() {
       )}
       {drawerMac && <DeviceDrawer mac={drawerMac} full={full} onClose={() => page === 'devices' ? go('devices', undefined, route.q) : closeDevice()} />}
     </div>
+  )
+}
+
+function Appearance() {
+  const [crt, set] = useState(getCrt())
+  return (
+    <Card title="Appearance">
+      <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>
+        <span className="dim" style={{ fontSize: 13 }}>Retro CRT look (this browser only)</span>
+        <Seg value={crt} options={[['off', 'Off'], ['amber', 'Amber'], ['green', 'Green']]} onChange={(v) => { setCrt(v); set(v) }} />
+      </div>
+    </Card>
   )
 }

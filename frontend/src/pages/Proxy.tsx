@@ -29,7 +29,17 @@ export default function Proxy({ full }: { full: Full }) {
   const [err, setErr] = useState('')
   const load = () => api<{ entries: Entry[]; suffix: string; answer: string }>('/api/proxy').then((r) => { SUFFIX = r.suffix || ''; ANSWER = r.answer || ''; setEntries(r.entries) }).catch((e) => setErr(e.message))
   const check = () => { setHealth({}); api('/api/proxy/health').then(setHealth).catch(() => {}) }
-  useEffect(() => { load(); check() }, [])
+  const [prefill, setPrefill] = useState<{ sub: string; host: string; port: string } | null>(null)
+  useEffect(() => {
+    load(); check()
+    // "Create proxy entry" from the container list: #/proxy?new=<sub>&host=<ip>&port=<port>
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '')
+    if (qs.get('new')) {
+      setPrefill({ sub: qs.get('new') || '', host: qs.get('host') || '', port: qs.get('port') || '' })
+      setEdit('new')
+      history.replaceState(null, '', '#/proxy')
+    }
+  }, [])
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), 7000); return () => clearTimeout(t) } }, [toast])
   const byIp = useMemo(() => {
     const m = new Map<string, string>()
@@ -71,20 +81,20 @@ export default function Proxy({ full }: { full: Full }) {
         An entry here automatically creates the upstream server, upstream, location and HTTP server in the nginx plugin, and optionally the
         DNS rewrite in AdGuard. New entries reuse the certificate and settings of an existing entry.{SUFFIX && <> A wildcard certificate for *{SUFFIX} fits best.</>}
       </div>
-      {edit && <ProxyEditor entry={edit === 'new' ? null : edit} full={full} onClose={() => setEdit(null)}
+      {edit && <ProxyEditor entry={edit === 'new' ? null : edit} prefill={edit === 'new' ? prefill : null} full={full} onClose={() => { setEdit(null); setPrefill(null) }}
         onDone={(m) => { setEdit(null); setToast(m); load(); setTimeout(check, 1500) }} />}
       {toast && <div className="toast">{toast}</div>}
     </>
   )
 }
 
-function ProxyEditor({ entry, full, onClose, onDone }: { entry: Entry | null; full: Full; onClose: () => void; onDone: (m: string) => void }) {
+function ProxyEditor({ entry, prefill, full, onClose, onDone }: { entry: Entry | null; prefill?: { sub: string; host: string; port: string } | null; full: Full; onClose: () => void; onDone: (m: string) => void }) {
   const isNew = !entry
-  const [sub, setSub] = useState(entry ? '' : '')
+  const [sub, setSub] = useState(entry ? '' : prefill?.sub || '')
   const [custom, setCustom] = useState(false)
   const [domain, setDomain] = useState(entry?.domain || '')
-  const [host, setHost] = useState(entry?.host || '')
-  const [port, setPort] = useState(entry?.port || '')
+  const [host, setHost] = useState(entry?.host || prefill?.host || '')
+  const [port, setPort] = useState(entry?.port || prefill?.port || '')
   const [https, setHttps] = useState(entry?.https || false)
   const [ws, setWs] = useState(entry?.websocket || false)
   const [rewrite, setRewrite] = useState(true)

@@ -110,7 +110,7 @@ export function AreaChart({ series, h: h0 = 220, fmt, xfmt = clock, grow }: { se
       </svg>
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
         {ticks.slice(1).map((v, i) => (
-          <span key={i} className="axis" style={{ position: 'absolute', left: 4, top: Y(v) - 15, fontSize: 10.5, color: 'var(--text-3)' }}>{fmt(v)}</span>
+          <span key={i} className="axis" style={{ position: 'absolute', left: 2, top: Y(v) - 15, fontSize: 10.5, color: 'var(--text-3)', background: 'color-mix(in srgb, var(--surface) 80%, transparent)', borderRadius: 4, padding: '0 3px', lineHeight: '14px', pointerEvents: 'none' }}>{fmt(v)}</span>
         ))}
         {xt.map((t, i) => (
           <span key={i} style={{ position: 'absolute', bottom: 2, left: (X(t) / W) * 100 + '%', transform: i === 0 ? 'none' : i === xt.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)', fontSize: 10.5, color: 'var(--text-3)' }}>{xfmt(t)}</span>

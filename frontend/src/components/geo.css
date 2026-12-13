@@ -1,0 +1,44 @@
+.geo-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: stretch; }
+@media (max-width: 1050px) { .geo-main { grid-template-columns: minmax(0, 1fr); } }
+.geo-map { position: relative; height: auto; min-height: 560px; border-radius: var(--radius); overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #0e1626 0%, #080b12 75%); border: 1px solid var(--border); touch-action: none; user-select: none; }
+.geo-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; display: block; }
+.geo-map canvas.drag { cursor: grabbing; }
+.geo-hud { position: absolute; top: 12px; left: 12px; width: 230px; background: rgba(15, 18, 24, .72); backdrop-filter: blur(6px); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; pointer-events: none; }
+.geo-hud .tot { color: #e8ebf1; display: flex; gap: 14px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.geo-hud .tot .u { color: var(--up); }
+.geo-hud .tot .d { color: var(--down); }
+.geo-hud ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
+.geo-hud li { color: #e8ebf1; display: grid; grid-template-columns: 26px 1fr auto; gap: 6px; align-items: center; font-size: 12px; cursor: pointer; padding: 2px 4px; border-radius: 6px; position: relative; }
+.geo-hud li:hover, .geo-hud li.on { background: var(--accent-soft); }
+.geo-hud li .cc { color: #9aa6bd; font-family: var(--mono); font-size: 11px; }
+.geo-hud li .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geo-hud li .v { color: #c4ccdb; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.geo-hud .hud-t { font-size: 11px; color: #9aa6bd; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 3px; }
+.geo-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; align-items: center; }
+.geo-legend { position: absolute; left: 12px; bottom: 10px; font-size: 11.5px; color: var(--text-2); display: flex; gap: 12px; }
+.geo-legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.geo-attr { font-size: 11.5px; color: var(--text-3); }
+.geo-attr a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+.geo-attr a:hover { color: var(--accent-2); }
+.geo-map .geo-attr { position: absolute; right: 12px; bottom: 10px; }
+.geo-side { display: flex; flex-direction: column; gap: 14px; }
+.geo-list { display: flex; flex-direction: column; }
+.geo-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--border-soft); font-size: 13px; align-items: center; }
+.geo-row:last-child { border-bottom: 0; }
+.geo-row.click { cursor: pointer; }
+.geo-row.click:hover { background: var(--surface-2); }
+.geo-row .sub { color: var(--text-3); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geo-row .val { font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; color: var(--text-2); }
+.geo-row .val .u { color: var(--up); }
+.geo-row .val .d { color: var(--down); }
+.geo-h { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); margin: 10px 0 2px; }
+.geo-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 16px; text-align: center; }
+.geo-empty p { max-width: 520px; color: var(--text-2); margin: 0; }
+.geo-sankey svg { width: 100%; height: auto; display: block; }
+.geo-sankey text { fill: var(--text-2); font-size: 11.5px; }
+.geo-sankey .node { cursor: pointer; }
+.geo-sankey .node:hover text { fill: var(--text); }
+.geo-set { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; }
+.geo-set label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.geo-set select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+@media (prefers-reduced-motion: reduce) { .geo-map canvas { transition: none; } }

@@ -7,6 +7,7 @@ import { ClientRef, DnsFlowChart, HBars, Heatmap, Legend, PALETTE } from '../com
 import DomainList from '../components/DomainList'
 import AdguardSettings from '../components/AdguardSettings'
 import { Badge, Card, DevIcon, Seg, SrcError } from '../components/ui'
+import DnsConstellation from '../components/DnsConstellation'
 import DnsFlow, { DnsFeed } from '../components/DnsFlow'
 import { DnsNodeDrawer, DnsStations } from '../components/DnsPanels'
 import type { NodeId } from '../components/dns-model'
@@ -25,8 +26,8 @@ const every = (n: number) => {
 }
 const upName = (u: string) => u === 'cache' ? 'Cache' : u.replace(/^(udp|tcp|tls|https|quic):\/\//, '').replace(/:53$/, '')
 
-type Tab = 'live' | 'stats' | 'settings'
-const TABS: [Tab, string][] = [['live', 'Live'], ['stats', 'Statistics'], ['settings', 'Settings']]
+type Tab = 'live' | 'stats' | 'constellation' | 'settings'
+const TABS: [Tab, string][] = [['live', 'Live'], ['stats', 'Statistics'], ['constellation', 'Constellation'], ['settings', 'Settings']]
 
 export default function Dns({ full, section }: { full: Full; section?: string }) {
   const flow = full.dns_flow
@@ -204,6 +205,7 @@ export default function Dns({ full, section }: { full: Full; section?: string })
         </Card>
       </div>
       </>}
+      {flow && tab === 'constellation' && <DnsConstellation full={full} />}
       {(!flow || tab === 'settings') && <AdguardSettings toast={say} />}
       {toast && <div className="toast">{toast}</div>}
     </>

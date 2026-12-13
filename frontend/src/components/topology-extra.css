@@ -1,0 +1,28 @@
+/* network map: weathermap links, node badges, toolbar */
+.tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; font-size: 12px; }
+.tbar-toggle { cursor: pointer; color: var(--text-2); }
+.tlegend { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; }
+.tlegend-bar { width: 90px; height: 8px; border-radius: 4px; }
+
+/* link: line width / colour from --wl-w / --wl-c, moving dashes with period --wl-d */
+.tconn.wl { width: var(--wl-w); background: var(--wl-c); border-radius: 2px; transition: background .6s, width .6s; }
+.tconn.wl::before { content: ''; position: absolute; top: 0; bottom: 0; left: -9px; right: -9px; }
+.tconn.wl span { left: calc(var(--wl-w) + 10px); }
+.tconn.wl.flow::after {
+  content: ''; position: absolute; inset: 0; border-radius: 2px;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .55) 0 4px, transparent 4px 12px);
+  background-size: 100% 12px; animation: wl-flow var(--wl-d) linear infinite; pointer-events: none;
+}
+.tconn.wl.flow.rev::after { animation-direction: reverse; }
+@keyframes wl-flow { from { background-position: 0 0; } to { background-position: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .tconn.wl.flow::after { animation: none; } .tconn.wl { transition: none; } }
+.tconn.tcol-link { position: absolute; left: 50%; top: -18px; height: 18px; transform: translateX(-50%); }
+
+/* badges */
+.tbadges { display: inline-flex; gap: 3px; flex: none; }
+.tbadge { width: 15px; height: 15px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; color: #fff; box-shadow: 0 0 0 1.5px var(--surface); }
+.tbadge.k-off { background: var(--bad); }
+.tbadge.k-talker { background: #f08a24; }
+.tbadge.k-new { background: var(--accent); }
+.tbadge.k-blocked { background: #8a5cf5; }
+.tbadge.k-gatus { background: var(--warn); color: #1a1200; }

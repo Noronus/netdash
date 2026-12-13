@@ -1,0 +1,31 @@
+.tm-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.tm-bar .grow { flex: 1; }
+.tm-when { font-weight: 620; font-variant-numeric: tabular-nums; }
+.tm-slider { position: relative; padding: 18px 0 4px; }
+.tm-ticks { position: absolute; left: 0; right: 0; top: 0; height: 16px; pointer-events: none; }
+.tm-tick { position: absolute; top: 2px; width: 3px; height: 12px; border-radius: 2px; transform: translateX(-1px); background: var(--text-3); opacity: .85; }
+.tm-tick.info { background: var(--accent); }
+.tm-tick.warn { background: var(--warn); }
+.tm-tick.bad { background: var(--bad); }
+.tm-tick.config { background: var(--accent-2); height: 8px; top: 6px; border-radius: 50%; width: 8px; transform: translateX(-3px); }
+.tm-tick.device { background: var(--ok); height: 8px; top: 6px; width: 8px; transform: translateX(-3px) rotate(45deg); border-radius: 1px; }
+.tm-slider input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); }
+.tm-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); }
+.tm-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-3); margin-top: 6px; }
+.tm-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; }
+.tm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+@media (max-width: 800px) { .tm-cols { grid-template-columns: 1fr; } }
+.tm-h { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+.tm-big { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tm-sec { margin-bottom: 14px; }
+.tm-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow: auto; }
+.tm-chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.tm-chip:hover { background: var(--surface-3); }
+.tm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.tm-list li { display: flex; gap: 8px; align-items: baseline; }
+.tm-list .t { color: var(--text-3); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tm-list a { color: var(--accent-2); text-decoration: none; }
+.tm-list a:hover { text-decoration: underline; }
+.tm-grp { display: flex; align-items: center; gap: 6px; font-weight: 580; font-size: 13px; margin: 8px 0 4px; }
+.tm-grp svg { flex: none; }
+.tm-ok { color: var(--ok); } .tm-warn { color: var(--warn); } .tm-bad { color: var(--bad); }

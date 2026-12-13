@@ -1,0 +1,45 @@
+/* CRT / retro theme layer: html.theme-crt plus theme-crt-amber or theme-crt-green.
+   Colours override the variables of styles.css; the overlays never take clicks and never touch layout. */
+html.theme-crt {
+  --crt: #38ff8a; --crt-dim: #1c9a52; --crt-glow: rgba(56, 255, 138, .55);
+  --bg: #020503; --bg-2: #040a06; --surface: #061009; --surface-2: #08150d; --surface-3: #0c1d12;
+  --border: #14402a; --border-soft: #0d2a1b;
+  --text: var(--crt); --text-2: #2fd678; --text-3: var(--crt-dim);
+  --accent: var(--crt); --accent-2: var(--crt); --accent-soft: rgba(56, 255, 138, .12);
+  --down: var(--crt); --up: #9dff6a; --ok: var(--crt); --ok-soft: rgba(56, 255, 138, .12);
+  --font: var(--mono);
+  color-scheme: dark;
+}
+html.theme-crt.theme-crt-amber {
+  --crt: #ffb000; --crt-dim: #a06f00; --crt-glow: rgba(255, 176, 0, .55);
+  --bg: #060400; --bg-2: #0a0600; --surface: #110a00; --surface-2: #170e00; --surface-3: #1f1300;
+  --border: #4a3000; --border-soft: #2c1c00;
+  --text-2: #e09a00; --up: #ffd060; --accent-soft: rgba(255, 176, 0, .12); --ok-soft: rgba(255, 176, 0, .12);
+}
+html.theme-crt body { text-shadow: 0 0 5px var(--crt-glow); }
+html.theme-crt, html.theme-crt button, html.theme-crt input, html.theme-crt select, html.theme-crt textarea { font-family: var(--mono); }
+html.theme-crt .card, html.theme-crt .badge, html.theme-crt button { box-shadow: 0 0 0 1px var(--border), 0 0 10px rgba(0, 0, 0, .6) inset; }
+html.theme-crt svg { filter: drop-shadow(0 0 2px var(--crt-glow)); }
+/* monospace, aligned numbers */
+html.theme-crt .num, html.theme-crt td, html.theme-crt .rate, html.theme-crt .ki-num, html.theme-crt .kc-val, html.theme-crt .kc-hour {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+}
+
+/* overlays: scanlines (body::before) and curvature vignette (body::after); both ignore the pointer */
+html.theme-crt body::before, html.theme-crt body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483000;
+}
+html.theme-crt body::before {
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, .28) 3px, rgba(0, 0, 0, 0) 4px);
+  mix-blend-mode: multiply;
+  animation: crt-flicker 6s steps(60) infinite;
+}
+html.theme-crt body::after {
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .55) 100%);
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, .7);
+}
+@keyframes crt-flicker { 0%, 100% { opacity: 1; } 47% { opacity: .96; } 50% { opacity: .88; } 53% { opacity: .97; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-crt body::before { animation: none; }
+}

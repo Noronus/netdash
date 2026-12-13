@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import actions  # noqa: E402
 import updates  # noqa: E402
 import diag  # noqa: E402
+import features  # noqa: E402
 import firewall  # noqa: E402
 import gatuscfg  # noqa: E402
 import icons  # noqa: E402
@@ -158,6 +159,7 @@ class App:
         self.totals = {"today": {}, "month": {}, "if_today": {}}
         self.full_cache = (0, None)
         self.fail_log = {}
+        self.features = features.load(self, log)
 
     # ------------------------------------------------------------ scheduling
     def enabled(self, integ):
@@ -217,6 +219,7 @@ class App:
         self.every("flush", 30, self.flush, 30)
         self.every("totals", 60, self.compute_totals, 5)
         self.every("prune", 86400, self.db.prune, 600)
+        features.start(self.features, log)
 
     def _opn(self):
         if not self.opn:
@@ -455,6 +458,7 @@ class App:
             "devices": devices,
             "pf_states": tr.get("states"),
             "updates": sec.get("updates"),
+            "x": features.full(self.features),
         }
 
     def switch_recollect(self):
@@ -629,6 +633,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
+        if path.startswith("/api/pub/"):
+            return self.pub(path)
         if path.startswith("/api/"):
             return self.api_get(path)
         return self.static(path)
@@ -637,11 +643,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         if path == "/api/login":
             return self.login()
+        if path.startswith("/api/pub/"):
+            return self.pub(path)
         user = self.user()
         if not user:
             return self.send_json({"error": "auth"}, 401)
         if self.headers.get("X-ND") != "1":
             return self.send_json({"error": "csrf"}, 403)
+        if path.startswith("/api/x/"):
+            r = features.dispatch(self.app.features, "post", path, self.read_json(), user, log)
+            return self.send_json(*(r or ({"error": "not found"}, 404)))
         if path == "/api/logout":
             self.sessions.drop(self.cookie("nd_s"))
             return self.send_json({"ok": True}, headers={"Set-Cookie": "nd_s=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"})
@@ -982,6 +993,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send_json({"error": "auth"}, 401)
         if path == "/api/me":
             return self.send_json({"user": user, "version": VERSION})
+        if path.startswith("/api/x/"):
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+            r = features.dispatch(self.app.features, "get", path, q, user, log)
+            return self.send_json(*(r or ({"error": "not found"}, 404)))
         if path == "/api/whoami":
             ip = self.client_ip()
             with self.app.devices.lock:
@@ -1103,6 +1118,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, OSError):
             return
+
+    def pub(self, path):
+        """unauthenticated feature endpoints (heartbeat pings); each feature checks its own token"""
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        n = int(self.headers.get("Content-Length") or 0)
+        if 0 < n <= 65536:
+            q["_body"] = self.rfile.read(n).decode("utf-8", "replace")
+        r = features.dispatch(self.app.features, "public", path, q, self.client_ip(), log)
+        return self.send_json(*(r or ({"error": "not found"}, 404)))
 
     def events(self):
         self.send_response(200)

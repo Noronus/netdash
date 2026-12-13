@@ -99,6 +99,8 @@ export type Full = {
   devices: Device[]
   pf_states?: number
   updates?: UpdateItem[] | null
+  /** summaries of the optional feature modules (backend/feat_*.py), keyed by feature name */
+  x?: Record<string, any>
 }
 
 /** firmware / software update state of one infrastructure part (backend/updates.py); update null = unknown */

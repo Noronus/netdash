@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Ban, Cable, Check, Database, Pencil, Pin, Power, Radar, X } from 'lucide-react'
 import ZfsDialog from '../components/Zfs'
+import ActivityClock from '../components/ActivityClock'
 import { api, Detail, Full, refreshState, saveDevice } from '../api'
 import { AreaChart, Bars } from '../components/charts'
 import DomainList from '../components/DomainList'
@@ -189,6 +190,8 @@ export default function DeviceDrawer({ mac, full, onClose }: { mac: string; full
                 data={slots(det?.days || [], 86400, 30, 'day').map((h) => ({ label: day(h.t).slice(4), title: day(h.t), a: h.down, b: h.up }))} />
             )}
           </Card>
+
+          <Card title="Activity by hour of day"><ActivityClock mac={dev.mac} /></Card>
 
           {upd.length > 0 && (
             <Card title="Firmware / updates">

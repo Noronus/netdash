@@ -222,6 +222,12 @@ class Diag:
             raise ValueError("A speed test is already running")
         try:
             write("Speedtest by Ookla (speedtest.net), runs on the OPNsense …")
+            probe, phases, bb = getattr(self.app, "latency_probe", None), {}, {}
+            if probe:   # bufferbloat: ping gateway + 1.1.1.1 during the test (5 s idle baseline first)
+                try:
+                    probe.latency_probe_start()
+                except Exception:
+                    probe = None
             p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
             rid = self._track(q, p)
             t_end = time.time() + 120
@@ -237,6 +243,8 @@ class Diag:
                     except ValueError:
                         continue
                     ty = d.get("type")
+                    if ty in ("download", "upload"):
+                        phases.setdefault(ty, time.time())
                     if ty == "testStart":
                         sv, itf = d.get("server", {}), d.get("interface", {})
                         write("Server: %s, %s (ID %s) · Anbieter: %s" % (sv.get("name"), sv.get("location"), sv.get("id"), d.get("isp")))
@@ -260,6 +268,11 @@ class Diag:
                 if p.poll() is None:
                     p.kill()
                 p.wait(timeout=5)
+                if probe:
+                    try:
+                        bb = probe.latency_probe_stop(phases)
+                    except Exception:
+                        bb = {}
             if not res:
                 if p.returncode and p.returncode < 0:
                     write("(abgebrochen)")
@@ -285,6 +298,7 @@ class Diag:
                      "server": "%s, %s" % (res["server"].get("name"), res["server"].get("location")),
                      "iface": res["interface"].get("name"), "ip": res["interface"].get("externalIp"),
                      "url": (res.get("result") or {}).get("url")}
+            entry.update(bb)
             hist = self.app.db.kv_get("speedtests", [])
             self.app.db.kv_set("speedtests", ([entry] + hist)[:50])
             write("")
