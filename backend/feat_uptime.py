@@ -35,6 +35,9 @@ def _pct(vals, p):
     return v[min(len(v) - 1, int(round(p * (len(v) - 1))))]
 
 
+FAIL_THRESHOLD = 2   # failed scans (one per minute) in a row before an incident opens
+
+
 class Feature:
     name = "uptime"
 
@@ -43,6 +46,7 @@ class Feature:
         self.lock = threading.Lock()
         self.cache = (0, None)
         self.prev = {}       # endpoint key -> last seen ok flag
+        self.fails = {}      # endpoint key -> failed scans in a row
 
     def start(self):
         self.app.every("uptime_incidents", 60, self.scan, 45)
@@ -84,13 +88,13 @@ class Feature:
             key = ep.get("key") or "%s_%s" % (ep.get("group") or "", ep.get("name"))
             was = self.prev.get(key)
             self.prev[key] = ok
-            if not ok and was is not False:
+            # like Gatus' own failure-threshold: one failed check is a blip, two scans in a row are an incident
+            n = self.fails[key] = (self.fails.get(key, 0) + 1) if not ok else 0
+            if not ok and n == FAIL_THRESHOLD:
                 err = "; ".join(ep.get("errors") or [])[:300]
                 al.raise_("uptime", "%s down" % ep.get("name"), err, level="bad", ref=key, dedup_s=14 * 86400)
-            elif ok and was is False:
-                al.resolve("uptime", key)
-            elif ok and was is None:
-                al.resolve("uptime", key)     # recovered while netdash was not looking
+            elif ok and was is not True:
+                al.resolve("uptime", key)     # recovered (or recovered while netdash was not looking)
 
     def get(self, path, q, user):
         if path == "strips":
