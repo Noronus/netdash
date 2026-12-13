@@ -401,6 +401,35 @@ class AdGuard:
         span = min(WIN, max(60, now() - rows[0][0])) if rows else WIN
         return {"s": int(span), "counts": dict(counts), "targets": dict(targets), "ms": {k: med(v) for k, v in by.items()}}
 
+    def resolver_forward(self):
+        """where the local resolver (Unbound) sends its queries: forward-zone "." from its config, and the interface
+        the first address is routed through (a WireGuard tunnel hides DNS from the provider). Cached for a minute."""
+        if now() - getattr(self, "_fwd_at", 0) < 60:
+            return self._fwd
+        self._fwd_at = now()
+        addrs, tls = [], False
+        for path in ("/var/unbound/unbound.conf", "/var/unbound/etc/dot.conf"):
+            try:
+                txt = open(path).read()
+            except OSError:
+                continue
+            for zone in re.split(r"^\s*forward-zone:\s*$", txt, flags=re.M)[1:]:
+                m = re.search(r'^\s*name:\s*"?([^"\s]+)"?', zone, re.M)
+                if not m or m.group(1) != ".":
+                    continue   # only the default zone (domain-specific forwards stay out)
+                addrs += [a.split("@")[0].split("#")[0] for a in re.findall(r"^\s*forward-addr:\s*(\S+)", zone, re.M)]
+                tls = tls or bool(re.search(r"^\s*forward-tls-upstream:\s*yes", zone, re.M))
+        via = None
+        if addrs:
+            try:
+                out = subprocess.run(["route", "-n", "get", addrs[0]], capture_output=True, text=True, timeout=5).stdout
+                m = re.search(r"interface:\s*(\S+)", out)
+                via = m.group(1) if m else None
+            except Exception:
+                pass
+        self._fwd = {"addrs": addrs, "tls": tls, "via": via, "tunnel": bool(via and via.startswith(("wg", "tun", "wt")))} if addrs else None
+        return self._fwd
+
     def flow(self, own_ips=()):
         """data for the live DNS flow diagram"""
         w = self.window()
@@ -445,6 +474,7 @@ class AdGuard:
             "upstreamP50": pct(sorted(fwd), .5), "upstreamP95": pct(sorted(fwd), .95),
             "upstreams": up, "fallback": self.ups["fallback"], "mode": self.ups["mode"],
             "localResolver": local_resolver, "resolverName": resolver_name,
+            "resolverForward": self.resolver_forward() if local_resolver else None,
             "special": specials,
             "hops": [
                 {"id": "adguard", "state": "ok" if n else "warn", "ms": w["ms"].get("cache"), "detail": "Cache-Antworten"},

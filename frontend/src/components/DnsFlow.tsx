@@ -91,7 +91,7 @@ function nodeMetric(id: NodeId, flow: DnsFlowData, deviceCount: number): string 
   const c = w.counts, total = KINDS.reduce((s, k) => s + (c[k] || 0), 0)
   if (id === 'adguard') return total ? Math.round(100 * (c.blocked || 0) / total) + ' % blockiert' : 'ruhig'
   if (id === 'resolver' || id === 'upstream') return rateText(c.forwarded || 0, w.s) + (c.forwarded ? ' · ' + msText(w.ms.forwarded) : '')
-  if (id === 'internet') return 'rekursiv'
+  if (id === 'internet') return flow.resolverForward ? rateText(c.forwarded || 0, w.s) : 'rekursiv'
   if (id === 'fallback') return c.fallback ? rateText(c.fallback, w.s) : 'unbenutzt'
   if (isSpecial(id)) {
     const n = w.targets[id.slice(3)] || 0
@@ -106,7 +106,7 @@ function edgeLoad(flow: DnsFlowData): Record<string, number | null> {
   if (!w) return {}
   const c = w.counts, total = KINDS.reduce((s, k) => s + (c[k] || 0), 0)
   const load: Record<string, number | null> = {
-    'devices-adguard': total, 'adguard-resolver': c.forwarded || 0, 'resolver-internet': null,
+    'devices-adguard': total, 'adguard-resolver': c.forwarded || 0, 'resolver-internet': flow.resolverForward ? c.forwarded || 0 : null,
     'adguard-upstream': c.forwarded || 0, 'adguard-fallback': c.fallback || 0,
   }
   for (const s of flow.special) load['adguard-sp:' + s.target] = w.targets[s.target] || 0
@@ -349,10 +349,10 @@ export default function DnsFlow({ flow, deviceCount, onNode }: { flow: DnsFlowDa
   const w = flow.win
   const winTotal = w ? KINDS.reduce((s, k) => s + (w.counts[k] || 0), 0) : 0
   const legend = legendKinds(flow)
-  const perspectiveChoices: Persp[] = ['off', 'isp', 'ns']
+  const perspectiveChoices: Persp[] = ['off', 'isp', 'ns']  // labels follow the chain (Nameserver / Upstream / forward target)
   const offText = reduced
     ? 'Bewegung ist reduziert: die Linien zeigen nur die Last der letzten Minuten. Station auswählen, um Details zu sehen.'
-    : `Jede Marke ist eine echte Anfrage aus dem AdGuard-Protokoll, wenige Sekunden versetzt. Auf verschlüsselten Strecken wird sie zur Kapsel, die Antwort läuft als kleiner Punkt zurück. Blockierte prallen an AdGuard ab, Cache und lokale Antworten kehren dort um. Die Fragen des Resolvers an die Nameserver stehen nicht im Protokoll, die Marke endet dort. Raten und Linienstärke: letzte ${w ? Math.max(1, Math.round(w.s / 60)) : 10} min.`
+    : `Jede Marke ist eine echte Anfrage aus dem AdGuard-Protokoll, wenige Sekunden versetzt. Auf verschlüsselten Strecken wird sie zur Kapsel, die Antwort läuft als kleiner Punkt zurück. Blockierte prallen an AdGuard ab, Cache und lokale Antworten kehren dort um. Was der Resolver selbst weiterfragt, steht nicht im AdGuard-Protokoll: die Marke zeigt den Weg bis dorthin. Raten und Linienstärke: letzte ${w ? Math.max(1, Math.round(w.s / 60)) : 10} min.`
   const visibility = on ? view.text : offText
   const [sa, sb] = splitPair(flow)
   const zoneSplit = P[sa] && P[sb] ? (size.tall ? (P[sa][1] + P[sb][1]) / 2 : (P[sa][0] + P[sb][0]) / 2) : .5
