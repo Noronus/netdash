@@ -1,5 +1,18 @@
 import { useSyncExternalStore } from 'react'
 
+/** detail statistics from the query log (last 24 h) */
+export type DnsStats = {
+  timeline: [number, number, number, number, number, number | null][]   // slot, queries, blocked, cached, errors, avg ms
+  qtypes: [string, number][]
+  upstreams: [string, number, number | null][]   // upstream ("cache" = answered from cache), count, avg ms
+  reasons: [string, number][]
+  rcodes: [string, number][]
+  latency: { edges: number[]; counts: number[] }
+  pairs: [string, string, number][]   // client key, domain, count
+  nxdomain: [string, number][]
+  heat: { hours: number[]; rows: [string, number[]][] }
+}
+
 export type Wifi = {
   essid?: string; ap?: string | null; ap_mac?: string; radio?: string; channel?: number; signal?: number; rssi?: number
   satisfaction?: number; tx_rate?: number; rx_rate?: number; uptime?: number; assoc_time?: number; proto?: string; guest?: boolean
@@ -72,7 +85,7 @@ export type Full = {
     series_q: number[]; series_b: number[]
     top_domains: [string, number][]; top_blocked: [string, number][]; top_clients: [string, number][]
   }
-  dns_top?: { domains: [string, number][]; blocked: [string, number][]; clients: [string, number, number][]; unique: number; hidden: string[] }
+  dns_top?: { domains: [string, number][]; blocked: [string, number][]; clients: [string, number, number][]; unique: number; hidden: string[]; stats?: DnsStats }
   switch?: SwitchInfo | null
   own_ips?: string[]
   vps_ifaces?: VpsIf[]

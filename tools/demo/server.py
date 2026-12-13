@@ -250,8 +250,34 @@ def build_full():
         "dns_top": {"domains": [[d, n] for d, n in [("i.ytimg.com", 4210), ("api.github.com", 2950), ("www.wikipedia.org", 1980),
                                                     ("time.cloudflare.com", 1440), ("updates.example.org", 1210), ("cdn.example.net", 930)]],
                     "blocked": [[d, n] for d, n in [("telemetry.example.com", 1880), ("ads.example.net", 1020), ("tracker.example.org", 640)]],
-                    "clients": [[d["mac"], d["dns_q24"]] for d in devs[:6]], "unique": 1843, "hidden": []},
+                    "clients": [[d["mac"], d["dns_q24"], d["dns_q24"] // 9] for d in sorted(devs, key=lambda d: -d["dns_q24"])[:10]], "unique": 1843, "hidden": [],
+                    "stats": dns_stats(devs, t)},
         "interfaces": ifs, "devices": devs, "pf_states": 1843,
+    }
+
+
+def dns_stats(devs, t):
+    """simulated query-log statistics for the DNS page"""
+    end = int(t) // 600 * 600
+    tl = []
+    for k in range(144):
+        sl = end - (143 - k) * 600
+        q = int(420 + 260 * math.sin(k / 18) + random.randint(0, 60))
+        tl.append([sl, q, q // 9, int(q * 0.46), q // 40, round(18 + 10 * math.sin(k / 9) + random.random() * 4, 1)])
+    hours = [end // 3600 * 3600 - (23 - i) * 3600 for i in range(24)]
+    rows = [[d["mac"], [max(0, int((d["dns_q24"] / 30) * (1 + math.sin((i + j) / 3)))) for i in range(24)]] for j, d in enumerate(devs[:10])]
+    return {
+        "timeline": tl,
+        "qtypes": [["A", 27100], ["AAAA", 24200], ["HTTPS", 4300], ["PTR", 3200], ["SRV", 670], ["TXT", 40]],
+        "upstreams": [["cache", 26600, None], ["9.9.9.9:53", 18400, 24.8], ["1.1.1.1:53", 8800, 19.3]],
+        "reasons": [["none", 52000], ["rewrite", 1900], ["blocklist", 7311], ["allowlist", 12]],
+        "rcodes": [["NOERROR", 53800], ["NXDOMAIN", 5200], ["SERVFAIL", 140]],
+        "latency": {"edges": [1, 5, 20, 50, 100, 250, 1000], "counts": [26600, 1900, 9800, 14200, 5600, 2100, 700, 40]},
+        "pairs": [[devs[i % len(devs)]["mac"], d, n] for i, (d, n) in enumerate([
+            ("hub.example.org", 2880), ("time.cloudflare.com", 1440), ("api.github.com", 960), ("push.example.net", 720),
+            ("i.ytimg.com", 610), ("updates.example.org", 288)])],
+        "nxdomain": [["printer.lan", 410], ["wpad.lan", 300], ["_dns.resolver.arpa", 120]],
+        "heat": {"hours": hours, "rows": rows},
     }
 
 
@@ -373,6 +399,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                      "dst": ["192.168.1.20", "1.1.1.1", "192.168.178.2"][k % 3], "sport": str(40000 + k), "dport": ["443", "53", "22"][k % 3],
                      "rule": "IoT: keine privaten Netze" if k % 4 == 0 else "IoT: Internet"} for k in range(40)]
             return self.send_json({"entries": ents, "seq": 1040, "stats": {"pass": 1832, "block": 214, "top_src": [["203.0.113.77", 120]]}})
+        if p == "/api/adguard/filtering":
+            return self.send_json({"enabled": True, "interval": 24, "protection": True, "user_rules": ["||ads.example.net^"],
+                                   "filters": [{"id": 1, "name": "AdGuard DNS filter", "url": "https://example.org/filter.txt",
+                                                "enabled": True, "rules": 54000, "updated": None}]})
         if p == "/api/proxy":
             return self.send_json({"entries": [], "suffix": ".home.example.com", "answer": "192.168.1.1"})
         return self.send_json({})

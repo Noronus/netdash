@@ -96,6 +96,28 @@ class OPNsense:
 
 
 BLOCK_REASONS = {3, 4, 5, 6, 8}   # blacklist, safebrowsing, parental, invalid, blocked service
+REASON_NAMES = {0: "none", 1: "allowlist", 2: "allowlist", 3: "blocklist", 4: "safebrowsing", 5: "parental",
+                6: "invalid", 7: "safesearch", 8: "service", 9: "rewrite", 10: "rewrite", 11: "rewrite"}
+RCODES = {0: "NOERROR", 1: "FORMERR", 2: "SERVFAIL", 3: "NXDOMAIN", 4: "NOTIMP", 5: "REFUSED"}
+LAT_EDGES = (1, 5, 20, 50, 100, 250, 1000)   # ms upper bounds; last bucket = more
+SLOT = 600   # 10 min resolution for the global timeline
+
+
+def _rcode(answer):
+    """rcode from the base64 wire-format answer (header byte 3, low nibble)"""
+    if not answer:
+        return None
+    try:
+        return base64.b64decode(answer[:8] + "=" * (-len(answer[:8]) % 4))[3] & 0x0F
+    except Exception:
+        return None
+
+
+def _new_glob():
+    # per hour: counters for the global DNS statistics
+    return {"qt": collections.Counter(), "up": collections.Counter(), "up_ms": collections.Counter(),
+            "reason": collections.Counter(), "rcode": collections.Counter(), "lat": [0] * (len(LAT_EDGES) + 1),
+            "pairs": collections.Counter(), "nx": collections.Counter()}
 
 
 def _ts(s):
@@ -121,6 +143,8 @@ class AdGuard:
         self.lock = threading.Lock()
         self.recent = collections.defaultdict(lambda: collections.deque(maxlen=300))
         self.hourly = collections.defaultdict(dict)   # key -> hour -> [q, b, Counter(domains), Counter(blocked)]
+        self.slots = {}    # 10-min slot -> [q, blocked, cached, errors, elapsed_ms_sum, timed]
+        self.glob = {}     # hour -> _new_glob()
         self.last_ts = self.db.kv_get("dns_last_ts", 0)
         self.pos = None
         self.bootstrapped = False
@@ -199,9 +223,50 @@ class AdGuard:
                 b[3][dom] += 1
             b[2][dom] += 1
             self.recent[key].append((int(ts), dom, e.get("QT"), blocked, ip))
+            self._glob(e, ts, h, key, dom, blocked, res, reason)
         if persist and ts > self.last_ts:
             self.acc.add(key, ts, 1, 1 if blocked else 0)
             self.last_ts = ts
+
+    def _glob(self, e, ts, h, key, dom, blocked, res, reason):
+        """global aggregates (caller holds the lock)"""
+        sl = int(ts) // SLOT * SLOT
+        a = self.slots.get(sl)
+        if a is None:
+            a = self.slots[sl] = [0, 0, 0, 0, 0.0, 0]
+        g = self.glob.get(h)
+        if g is None:
+            g = self.glob[h] = _new_glob()
+        cached = bool(e.get("Cached"))
+        ms = (e.get("Elapsed") or 0) / 1e6
+        rc = _rcode(e.get("Answer"))
+        if rc is None and not blocked and not res.get("IsFiltered"):
+            rc = 2 if not e.get("Answer") and e.get("Upstream") else None   # upstream gave no answer
+        a[0] += 1
+        a[1] += 1 if blocked else 0
+        a[2] += 1 if cached else 0
+        if rc in (2, 3, 5):
+            a[3] += 1
+        if e.get("Elapsed") is not None:
+            a[4] += ms
+            a[5] += 1
+            i = 0
+            while i < len(LAT_EDGES) and ms > LAT_EDGES[i]:
+                i += 1
+            g["lat"][i] += 1
+        g["qt"][e.get("QT") or "?"] += 1
+        g["reason"][REASON_NAMES.get(reason, str(reason))] += 1
+        if rc is not None:
+            g["rcode"][RCODES.get(rc, str(rc))] += 1
+            if rc == 3:
+                g["nx"][dom] += 1
+        if not cached and not blocked and e.get("Upstream"):
+            up = e["Upstream"]
+            g["up"][up] += 1
+            g["up_ms"][up] += ms
+        elif cached:
+            g["up"]["cache"] += 1
+        g["pairs"][(key, dom)] += 1
 
     def _read_from(self, path, offset, persist):
         with open(path, "rb") as f:
@@ -215,38 +280,56 @@ class AdGuard:
                 self._line(raw, persist)
         return offset + end + 1
 
+    @staticmethod
+    def _tail(path, horizon, size=None):
+        """bytes of the file from the first line at or after `horizon` (read backwards in 8 MB chunks), and the size read"""
+        size = os.path.getsize(path) if size is None else size
+        pos = size
+        chunks = []
+        while pos > 0:
+            step = min(8 << 20, pos)
+            pos -= step
+            with open(path, "rb") as f:
+                f.seek(pos)
+                chunk = f.read(step)
+            chunks.append(chunk)
+            nl = chunk.find(b"\n")
+            first = chunk[nl + 1:chunk.find(b"\n", nl + 1)] if nl >= 0 else b""
+            try:
+                ft = _ts(json.loads(first).get("T", ""))
+            except Exception:
+                ft = None
+            if ft and ft < horizon:
+                break
+        data = b"".join(reversed(chunks))
+        if pos > 0:
+            data = data[data.find(b"\n") + 1:]
+        return data, size
+
     def _bootstrap(self):
+        """only the last 24 h: the query log files can hold weeks (GBs)"""
         cur = os.path.join(self.QDIR, "querylog.json")
         old = cur + ".1"
         horizon = now() - 86400
-        # tail of the rotated file back to 24 h, read in 8 MB chunks from the end
-        if os.path.exists(old):
-            size = os.path.getsize(old)
-            pos = size
-            chunks = []
-            while pos > 0:
-                step = min(8 << 20, pos)
-                pos -= step
-                with open(old, "rb") as f:
-                    f.seek(pos)
-                    chunk = f.read(step)
-                chunks.append(chunk)
-                nl = chunk.find(b"\n")
-                first = chunk[nl + 1:chunk.find(b"\n", nl + 1)] if nl >= 0 else b""
-                try:
-                    ft = _ts(json.loads(first).get("T", ""))
-                except Exception:
-                    ft = None
-                if ft and ft < horizon:
-                    break
-            data = b"".join(reversed(chunks))
-            if pos > 0:
-                data = data[data.find(b"\n") + 1:]
-            for raw in data.split(b"\n"):
+        st = os.stat(cur)
+        data, size = self._tail(cur, horizon, st.st_size)
+        # the current file reaches back past the horizon unless it was rotated within the last 24 h
+        first = data[:data.find(b"\n")] if data else b""
+        try:
+            ft = _ts(json.loads(first).get("T", "")) if first else None
+        except Exception:
+            ft = None
+        if os.path.exists(old) and (ft is None or ft > horizon):
+            odata, _ = self._tail(old, horizon)
+            for raw in odata.split(b"\n"):
                 if raw:
                     self._line(raw, persist=True)
-        st = os.stat(cur)
-        self.pos = (st.st_ino, self._read_from(cur, 0, persist=True))
+            del odata
+        end = data.rfind(b"\n")
+        for raw in data[:end].split(b"\n") if end >= 0 else []:
+            if raw:
+                self._line(raw, persist=True)
+        self.pos = (st.st_ino, size - (len(data) - end - 1) if end >= 0 else size - len(data))
         self.bootstrapped = True
 
     def collect_log(self):
@@ -281,6 +364,10 @@ class AdGuard:
                 if not hb:
                     del self.hourly[key]
                     self.recent.pop(key, None)
+            for h in [h for h in self.glob if h < cut]:
+                del self.glob[h]
+            for sl in [sl for sl in self.slots if sl < now() - 86400]:
+                del self.slots[sl]
 
     def summary(self):
         out = {}
@@ -324,12 +411,52 @@ class AdGuard:
                     blk.update(b[3])
                     clients[key] += b[0]
                     cblk[key] += b[1]
+            stats = self._stats(clients, n)
         return {
             "domains": self._top(doms, n),
             "blocked": self._top(blk, n),
             "clients": [(k, c, cblk[k]) for k, c in clients.most_common(n)],
             "unique": len(doms),
             "hidden": sorted(self.hidden),
+            "stats": stats,
+        }
+
+    def _stats(self, clients, n):
+        """detail statistics for the DNS page (caller holds the lock)"""
+        qt, up, up_ms, reason, rcode, pairs, nx = (collections.Counter() for _ in range(7))
+        lat = [0] * (len(LAT_EDGES) + 1)
+        for g in self.glob.values():
+            qt.update(g["qt"]); up.update(g["up"]); up_ms.update(g["up_ms"]); reason.update(g["reason"])
+            rcode.update(g["rcode"]); pairs.update(g["pairs"]); nx.update(g["nx"])
+            lat = [x + y for x, y in zip(lat, g["lat"])]
+        # timeline: every 10-min slot of the last 24 h, empty ones as zero
+        end = int(now()) // SLOT * SLOT
+        tl = []
+        for sl in range(end - 143 * SLOT, end + SLOT, SLOT):
+            a = self.slots.get(sl) or [0, 0, 0, 0, 0.0, 0]
+            tl.append([sl, a[0], a[1], a[2], a[3], round(a[4] / a[5], 1) if a[5] else None])
+        # heatmap: top clients x hour
+        hours = [hour_of(now()) - (23 - i) * 3600 for i in range(24)]
+        heat = []
+        for k, _ in clients.most_common(12):
+            hb = self.hourly.get(k, {})
+            heat.append([k, [hb[h][0] if h in hb else 0 for h in hours]])
+        top_pairs = []
+        for (k, d), c in pairs.most_common(n + 200):
+            if not self.is_hidden(d):
+                top_pairs.append([k, d, c])
+                if len(top_pairs) >= n:
+                    break
+        return {
+            "timeline": tl,          # [slot, q, blocked, cached, errors, avg_ms]
+            "qtypes": qt.most_common(12),
+            "upstreams": [[u, c, round(up_ms[u] / c, 1) if u != "cache" and c else None] for u, c in up.most_common(10)],
+            "reasons": reason.most_common(),
+            "rcodes": rcode.most_common(),
+            "latency": {"edges": list(LAT_EDGES), "counts": lat},
+            "pairs": top_pairs,      # [client key, domain, count]
+            "nxdomain": self._top(nx, 15),
+            "heat": {"hours": hours, "rows": heat},
         }
 
     # ---- settings

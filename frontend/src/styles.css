@@ -441,3 +441,23 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 .console { margin: 0; min-height: 320px; max-height: 60vh; overflow: auto; padding: 12px 14px; border-radius: 12px; background: #07090d; color: #cfe3d0; border: 1px solid var(--border); font-family: var(--mono); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
 .dlabel { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); font-weight: 550; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .console { background: #0f1420; } }
+
+/* DNS page: flow, heatmap, bar lists */
+.dnsflow .flow-lbl { font-size: 13px; fill: var(--text); }
+.dnsflow .flow-num { fill: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; }
+.dnsflow .flow-mid { font-size: 12px; fill: var(--text-2); letter-spacing: .04em; }
+.dnsflow .flow-dash { stroke-dasharray: 2 14; stroke-linecap: round; animation: flowdash 2s linear infinite; }
+@keyframes flowdash { to { stroke-dashoffset: -32; } }
+@media (prefers-reduced-motion: reduce) { .dnsflow .flow-dash { animation: none; } }
+.heat { display: flex; flex-direction: column; gap: 3px; }
+.heat-row { display: grid; grid-template-columns: 150px repeat(24, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.heat-row.click { cursor: pointer; }
+.heat-row.click:hover .heat-lbl { color: var(--accent-2); }
+.heat-lbl { font-size: 12.5px; color: var(--text-2); padding-right: 6px; }
+.heat-cell { height: 18px; border-radius: 3px; background: var(--surface-2); }
+.heat-axis .heat-cell { background: none; height: auto; font-size: 10.5px; color: var(--text-3); }
+.hbars { display: flex; flex-direction: column; gap: 9px; }
+.hbar-top { display: flex; gap: 8px; font-size: 12.5px; align-items: baseline; }
+.hbar-track { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 3px; overflow: hidden; }
+.hbar-track > div { height: 100%; border-radius: 3px; }
+@media (max-width: 760px) { .heat-row { grid-template-columns: 90px repeat(24, minmax(0, 1fr)); } }
